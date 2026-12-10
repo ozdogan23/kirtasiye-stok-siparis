@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block baslik %}{{ baslik }}{% endblock %}
+{% block content %}
+<h1>{{ baslik }}</h1>
+<form method="post" class="form">
+  <label>Kategori adı *
+    <input name="ad" value="{{ kategori.ad or '' }}" required maxlength="60">
+  </label>
+  <label>Açıklama
+    <textarea name="aciklama" rows="3">{{ kategori.aciklama or '' }}</textarea>
+  </label>
+  <div class="form-butonlar">
+    <button type="submit" class="btn">Kaydet</button>
+    <a class="btn btn-ikincil" href="{{ url_for('kategori.liste') }}">Vazgeç</a>
+  </div>
+</form>
+{% endblock %}

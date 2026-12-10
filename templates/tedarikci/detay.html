@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}{{ tedarikci.firma_adi }}{% endblock %}
+{% block content %}
+<p class="geri"><a href="{{ url_for('tedarikci.liste') }}">← Tedarikçiler</a></p>
+<div class="bolum-baslik">
+  <h1>{{ tedarikci.firma_adi }}
+    {% if not tedarikci.aktif %}<span class="rozet durum-iptal">Pasif</span>{% endif %}</h1>
+  <div class="islemler">
+    <a class="btn btn-ikincil" href="{{ url_for('tedarikci.duzenle', tedarikci_id=tedarikci.tedarikci_id) }}">Düzenle</a>
+    {{ m.sil_butonu(url_for('tedarikci.sil', tedarikci_id=tedarikci.tedarikci_id), 'Bu tedarikçi silinsin mi?') }}
+  </div>
+</div>
+
+<dl class="bilgi">
+  <dt>Yetkili</dt><dd>{{ tedarikci.yetkili_kisi or '-' }}</dd>
+  <dt>Telefon</dt><dd>{{ tedarikci.telefon or '-' }}</dd>
+  <dt>E-posta</dt><dd>{{ tedarikci.email or '-' }}</dd>
+</dl>
+
+<div class="bolum-baslik">
+  <h2>Alım geçmişi</h2>
+  <a href="{{ url_for('stok.hareketler', tedarikci=tedarikci.tedarikci_id) }}">Filtreli görünümde aç →</a>
+</div>
+<table>
+  <thead><tr><th>Tarih</th><th>Ürün</th><th class="sag">Miktar</th><th class="sag">Birim maliyet</th><th class="sag">Tutar</th><th>Kaydeden</th></tr></thead>
+  <tbody>
+  {% for a in alimlar %}
+    <tr>
+      <td>{{ a.hareket_tarihi|tarih }}</td>
+      <td><a href="{{ url_for('urun.detay', urun_id=a.urun_id) }}">{{ a.urun_adi }}</a></td>
+      <td class="sag">{{ a.miktar }} {{ a.birim }}</td>
+      <td class="sag">{{ a.birim_maliyet|tl }}</td>
+      <td class="sag">{{ a.tutar|tl }}</td>
+      <td class="soluk">{{ a.kaydeden or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="soluk">Bu firmadan henüz alım yapılmadı.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

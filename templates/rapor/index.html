@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block baslik %}Raporlar{% endblock %}
+{% block content %}
+<h1>Raporlar</h1>
+
+<section>
+  <h2>Kritik stok</h2>
+  <p class="soluk kucuk">Stoğu kendi kritik seviyesinin altına düşen ürünler.</p>
+  <table>
+    <thead><tr><th>Kod</th><th>Ürün</th><th>Kategori</th><th class="sag">Stok</th><th class="sag">Kritik seviye</th><th></th></tr></thead>
+    <tbody>
+    {% for u in kritik %}
+      <tr>
+        <td class="kod">{{ u.urun_kodu }}</td>
+        <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
+        <td>{{ u.kategori }}</td>
+        <td class="sag stok-kritik">{{ u.stok_miktari }} {{ u.birim }}</td>
+        <td class="sag">{{ u.kritik_seviye }}</td>
+        <td class="islemler"><a class="btn btn-kucuk" href="{{ url_for('stok.giris', urun=u.urun_id) }}">Stok girişi</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="soluk">Kritik seviyenin altında ürün yok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>Aylık stok giriş-çıkış</h2>
+  <div class="grafik-kutusu"><canvas id="aylikGrafik"></canvas></div>
+  <table>
+    <thead><tr><th>Ay</th><th class="sag">Giriş (adet)</th><th class="sag">Çıkış (adet)</th><th class="sag">Net</th></tr></thead>
+    <tbody>
+    {% for a in aylik %}
+      <tr><td>{{ a.ay }}</td><td class="sag">{{ a.giris }}</td><td class="sag">{{ a.cikis }}</td>
+          <td class="sag">{{ a.giris - a.cikis }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<div class="iki-sutun">
+  <section>
+    <h2>Tedarikçi bazlı alımlar</h2>
+    <table>
+      <thead><tr><th>Firma</th><th class="sag">Alım</th><th class="sag">Adet</th><th class="sag">Tutar</th></tr></thead>
+      <tbody>
+      {% for t in tedarikci %}
+        <tr>
+          <td><a href="{{ url_for('stok.hareketler', tedarikci=t.tedarikci_id) }}">{{ t.firma_adi }}</a></td>
+          <td class="sag">{{ t.alim_sayisi }}</td>
+          <td class="sag">{{ t.toplam_adet }}</td>
+          <td class="sag">{{ t.toplam_maliyet|tl }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <section>
+    <h2>En çok satan 5 ürün</h2>
+    <table>
+      <thead><tr><th>Ürün</th><th class="sag">Satılan</th><th class="sag">Ciro</th></tr></thead>
+      <tbody>
+      {% for u in en_cok_satan %}
+        <tr>
+          <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
+          <td class="sag">{{ u.satilan }} {{ u.birim }}</td>
+          <td class="sag">{{ u.ciro|tl }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script src="{{ url_for('static', filename='chart.umd.js') }}"></script>
+<script>
+  // Veri Python'dan |tojson filtresiyle güvenli biçimde JavaScript'e aktarılır
+  const grafik = {{ grafik|tojson }};
+  if (window.Chart) {
+    new Chart(document.getElementById("aylikGrafik"), {
+      type: "bar",
+      data: {
+        labels: grafik.aylar,
+        datasets: [
+          { label: "Giriş", data: grafik.giris, backgroundColor: "#2f7d5b" },
+          { label: "Çıkış", data: grafik.cikis, backgroundColor: "#c0563b" }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false,
+                 scales: { y: { beginAtZero: true, title: { display: true, text: "Adet" } } } }
+    });
+  }
+</script>
+{% endblock %}

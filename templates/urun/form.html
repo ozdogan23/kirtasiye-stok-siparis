@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block baslik %}{{ baslik }}{% endblock %}
+{% block content %}
+<h1>{{ baslik }}</h1>
+<form method="post" class="form">
+  <label>Kategori *
+    <select name="kategori_id" required>
+      <option value="">Seçin…</option>
+      {% for k in kategoriler %}
+        <option value="{{ k.kategori_id }}" {{ 'selected' if k.kategori_id|string == urun.kategori_id|string }}>{{ k.ad }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <div class="yan-yana">
+    <label>Ürün kodu *
+      <input name="urun_kodu" value="{{ urun.urun_kodu or '' }}" required maxlength="30" placeholder="KG-A4-500">
+    </label>
+    <label>Birim *
+      <input name="birim" value="{{ urun.birim or '' }}" required maxlength="20" placeholder="adet, paket, kutu">
+    </label>
+  </div>
+  <label>Ürün adı *
+    <input name="ad" value="{{ urun.ad or '' }}" required maxlength="120">
+  </label>
+  <div class="yan-yana">
+    <label>Satış fiyatı (₺) *
+      <input name="satis_fiyati" type="number" step="0.01" min="0" value="{{ urun.satis_fiyati if urun.satis_fiyati is not none else '' }}" required>
+    </label>
+    <label>Kritik stok seviyesi *
+      <input name="kritik_seviye" type="number" min="0" value="{{ urun.kritik_seviye if urun.kritik_seviye is not none else '' }}" required>
+    </label>
+  </div>
+  <p class="soluk kucuk">Stok miktarı burada girilmez. Stok yalnızca “Stok girişi” ve onaylanan siparişlerle değişir.</p>
+  <div class="form-butonlar">
+    <button type="submit" class="btn">Kaydet</button>
+    <a class="btn btn-ikincil" href="{{ url_for('urun.detay', urun_id=urun_id) if urun_id else url_for('urun.liste') }}">Vazgeç</a>
+  </div>
+</form>
+{% endblock %}

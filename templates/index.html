@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Özet{% endblock %}
+{% block content %}
+<h1>Özet</h1>
+
+<div class="kartlar">
+  <a class="kart" href="{{ url_for('urun.liste') }}">
+    <span class="kart-sayi">{{ ozet.urun_sayisi }}</span><span>ürün</span>
+  </a>
+  <a class="kart {{ 'kart-uyari' if ozet.kritik_sayisi }}" href="{{ url_for('rapor.index') }}">
+    <span class="kart-sayi">{{ ozet.kritik_sayisi }}</span><span>kritik stokta</span>
+  </a>
+  <a class="kart" href="{{ url_for('siparis.liste', durum='beklemede') }}">
+    <span class="kart-sayi">{{ ozet.bekleyen_sayisi }}</span><span>bekleyen sipariş</span>
+  </a>
+  <a class="kart" href="{{ url_for('tedarikci.liste') }}">
+    <span class="kart-sayi">{{ ozet.tedarikci_sayisi }}</span><span>aktif tedarikçi</span>
+  </a>
+</div>
+
+<div class="iki-sutun">
+  <section>
+    <div class="bolum-baslik">
+      <h2>Onay bekleyen siparişler</h2>
+      <a class="btn" href="{{ url_for('siparis.yeni') }}">+ Yeni sipariş</a>
+    </div>
+    {% if bekleyenler %}
+    <table>
+      <thead><tr><th>#</th><th>Müşteri</th><th>Tarih</th><th class="sag">Tutar</th></tr></thead>
+      <tbody>
+      {% for s in bekleyenler %}
+        <tr>
+          <td><a href="{{ url_for('siparis.detay', siparis_id=s.siparis_id) }}">#{{ s.siparis_id }}</a></td>
+          <td>{{ s.musteri }}</td>
+          <td>{{ s.siparis_tarihi|tarih }}</td>
+          <td class="sag">{{ s.toplam|tl }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="soluk">Bekleyen sipariş yok.</p>
+    {% endif %}
+  </section>
+
+  <section>
+    <div class="bolum-baslik">
+      <h2>Kritik stoktaki ürünler</h2>
+      <a class="btn" href="{{ url_for('stok.giris') }}">+ Stok girişi</a>
+    </div>
+    {% if kritikler %}
+    <table>
+      <thead><tr><th>Ürün</th><th class="sag">Stok</th><th class="sag">Kritik</th></tr></thead>
+      <tbody>
+      {% for u in kritikler %}
+        <tr>
+          <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
+          <td class="sag">{{ m.stok(u.stok_miktari, u.kritik_seviye, u.birim) }}</td>
+          <td class="sag">{{ u.kritik_seviye }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+      <p class="soluk">Tüm ürünler kritik seviyenin üstünde.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

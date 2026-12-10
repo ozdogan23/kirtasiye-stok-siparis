@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block baslik %}Müşteriler{% endblock %}
+{% block content %}
+<h1>Müşteriler</h1>
+<table>
+  <thead><tr><th>Ad soyad</th><th>Firma</th><th>E-posta</th><th>Telefon</th>
+             <th class="sag">Sipariş</th><th class="sag">Harcama</th></tr></thead>
+  <tbody>
+  {% for mu in musteriler %}
+    <tr>
+      <td><a href="{{ url_for('musteri.detay', musteri_id=mu.musteri_id) }}">{{ mu.ad_soyad }}</a></td>
+      <td>{{ mu.firma_adi or '' }}</td>
+      <td>{{ mu.email }}</td>
+      <td>{{ mu.telefon or '' }}</td>
+      <td class="sag">{{ mu.siparis_sayisi }}</td>
+      <td class="sag">{{ mu.harcama|tl }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="soluk">Henüz müşteri yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="soluk kucuk">Harcama yalnızca onaylanan ve teslim edilen siparişlerden hesaplanır.</p>
+{% endblock %}

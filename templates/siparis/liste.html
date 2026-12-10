@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Siparişler{% endblock %}
+{% block content %}
+<div class="bolum-baslik">
+  <h1>Siparişler</h1>
+  <a class="btn" href="{{ url_for('siparis.yeni') }}">+ Yeni sipariş</a>
+</div>
+
+<nav class="sekmeler">
+  <a href="{{ url_for('siparis.liste') }}" class="{{ 'aktif' if not secili_durum }}">Tümü</a>
+  {% for d, etiket in DURUM_ETIKETLERI.items() %}
+    <a href="{{ url_for('siparis.liste', durum=d) }}" class="{{ 'aktif' if secili_durum == d }}">
+      {{ etiket }} <span class="sayac">{{ sayilar.get(d, 0) }}</span></a>
+  {% endfor %}
+</nav>
+
+<table>
+  <thead><tr><th>#</th><th>Tarih</th><th>Müşteri</th><th>Durum</th><th class="sag">Kalem</th><th class="sag">Toplam</th></tr></thead>
+  <tbody>
+  {% for s in siparisler %}
+    <tr>
+      <td><a href="{{ url_for('siparis.detay', siparis_id=s.siparis_id) }}">#{{ s.siparis_id }}</a></td>
+      <td>{{ s.siparis_tarihi|tarih }}</td>
+      <td>{{ s.musteri }}</td>
+      <td>{{ m.durum(s.durum) }}</td>
+      <td class="sag">{{ s.kalem_sayisi }}</td>
+      <td class="sag">{{ s.toplam|tl }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="soluk">Sipariş yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="soluk kucuk">Toplam tutar veritabanında saklanmaz; sipariş kalemlerinden SUM ile hesaplanır.</p>
+{% endblock %}

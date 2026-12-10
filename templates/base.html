@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block baslik %}Kırtasiye{% endblock %} · Stok ve Sipariş Takibi</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="ust">
+    <a class="logo" href="{{ url_for('anasayfa') }}">Kırtasiye <span>Stok &amp; Sipariş</span></a>
+    {% set aktif = request.blueprint %}
+    <nav>
+      <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' }}">Siparişler</a>
+      <a href="{{ url_for('urun.liste') }}"      class="{{ 'aktif' if aktif == 'urun' }}">Ürünler</a>
+      <a href="{{ url_for('kategori.liste') }}"  class="{{ 'aktif' if aktif == 'kategori' }}">Kategoriler</a>
+      <a href="{{ url_for('tedarikci.liste') }}" class="{{ 'aktif' if aktif == 'tedarikci' }}">Tedarikçiler</a>
+      <a href="{{ url_for('stok.hareketler') }}" class="{{ 'aktif' if aktif == 'stok' }}">Stok hareketleri</a>
+      <a href="{{ url_for('musteri.liste') }}"   class="{{ 'aktif' if aktif == 'musteri' }}">Müşteriler</a>
+      <a href="{{ url_for('rapor.index') }}"     class="{{ 'aktif' if aktif == 'rapor' }}">Raporlar</a>
+    </nav>
+  </header>
+
+  <main>
+    {% with mesajlar = get_flashed_messages(with_categories=true) %}
+      {% for tur, mesaj in mesajlar %}
+        <div class="mesaj mesaj-{{ tur }}">{{ mesaj }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer>Web Programlama ve Veritabanı Sistemleri · Proje 5 · Pınar Özdoğan</footer>
+  {% block script %}{% endblock %}
+</body>
+</html>

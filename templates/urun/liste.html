@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Ürünler{% endblock %}
+{% block content %}
+<div class="bolum-baslik">
+  <h1>Ürünler</h1>
+  <a class="btn" href="{{ url_for('urun.ekle') }}">+ Yeni ürün</a>
+</div>
+
+<form method="get" class="filtre">
+  <input name="q" value="{{ arama }}" placeholder="Ad veya kod ara…">
+  <select name="kategori">
+    <option value="">Tüm kategoriler</option>
+    {% for k in kategoriler %}
+      <option value="{{ k.kategori_id }}" {{ 'selected' if k.kategori_id == secili_kategori }}>{{ k.ad }}</option>
+    {% endfor %}
+  </select>
+  <button type="submit" class="btn btn-ikincil">Filtrele</button>
+  {% if arama or secili_kategori %}<a href="{{ url_for('urun.liste') }}">Temizle</a>{% endif %}
+</form>
+
+<table>
+  <thead>
+    <tr><th>Kod</th><th>Ürün</th><th>Kategori</th><th class="sag">Fiyat</th>
+        <th class="sag">Stok</th><th class="sag">Kritik</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for u in urunler %}
+    <tr>
+      <td class="kod">{{ u.urun_kodu }}</td>
+      <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
+      <td>{{ u.kategori_adi }}</td>
+      <td class="sag">{{ u.satis_fiyati|tl }}</td>
+      <td class="sag">{{ m.stok(u.stok_miktari, u.kritik_seviye, u.birim) }}</td>
+      <td class="sag soluk">{{ u.kritik_seviye }}</td>
+      <td class="islemler">
+        <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('urun.duzenle', urun_id=u.urun_id) }}">Düzenle</a>
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="7" class="soluk">Ürün bulunamadı.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+<p class="soluk kucuk">Kırmızı stoklar kritik seviyenin altında.</p>
+{% endblock %}

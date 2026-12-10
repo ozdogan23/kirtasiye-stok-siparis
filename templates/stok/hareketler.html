@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block baslik %}Stok hareketleri{% endblock %}
+{% block content %}
+<div class="bolum-baslik">
+  <h1>Stok hareketleri</h1>
+  <a class="btn" href="{{ url_for('stok.giris') }}">+ Stok girişi</a>
+</div>
+
+<form method="get" class="filtre">
+  <select name="tedarikci">
+    <option value="">Tüm tedarikçiler</option>
+    {% for t in tedarikciler %}
+      <option value="{{ t.tedarikci_id }}" {{ 'selected' if t.tedarikci_id == f.tedarikci }}>{{ t.firma_adi }}</option>
+    {% endfor %}
+  </select>
+  <select name="urun">
+    <option value="">Tüm ürünler</option>
+    {% for u in urunler %}
+      <option value="{{ u.urun_id }}" {{ 'selected' if u.urun_id == f.urun }}>{{ u.ad }}</option>
+    {% endfor %}
+  </select>
+  <select name="tip">
+    <option value="">Giriş + çıkış</option>
+    <option value="giris" {{ 'selected' if f.tip == 'giris' }}>Yalnız giriş</option>
+    <option value="cikis" {{ 'selected' if f.tip == 'cikis' }}>Yalnız çıkış</option>
+  </select>
+  <label class="satir-ici">Başlangıç <input type="date" name="baslangic" value="{{ f.baslangic }}"></label>
+  <label class="satir-ici">Bitiş <input type="date" name="bitis" value="{{ f.bitis }}"></label>
+  <button type="submit" class="btn btn-ikincil">Filtrele</button>
+  <a href="{{ url_for('stok.hareketler') }}">Temizle</a>
+</form>
+
+<table>
+  <thead><tr><th>Tarih</th><th>Tip</th><th>Ürün</th><th class="sag">Miktar</th><th>Kaynak</th>
+             <th class="sag">Birim maliyet</th><th class="sag">Tutar</th><th>Kaydeden</th></tr></thead>
+  <tbody>
+  {% for h in satirlar %}
+    <tr>
+      <td>{{ h.hareket_tarihi|tarih }}</td>
+      <td>{% if h.hareket_tipi == 'giris' %}<span class="rozet durum-onaylandi">Giriş</span>{% else %}<span class="rozet durum-iptal">Çıkış</span>{% endif %}</td>
+      <td><a href="{{ url_for('urun.detay', urun_id=h.urun_id) }}">{{ h.urun_adi }}</a></td>
+      <td class="sag">{{ h.miktar }} {{ h.birim }}</td>
+      <td>{% if h.siparis_id %}<a href="{{ url_for('siparis.detay', siparis_id=h.siparis_id) }}">Sipariş #{{ h.siparis_id }}</a>{% else %}<a href="{{ url_for('tedarikci.detay', tedarikci_id=h.tedarikci_id) }}">{{ h.firma_adi }}</a>{% endif %}</td>
+      <td class="sag">{{ h.birim_maliyet|tl if h.birim_maliyet is not none else '' }}</td>
+      <td class="sag">{{ (h.miktar * h.birim_maliyet)|tl if h.birim_maliyet is not none else '' }}</td>
+      <td class="soluk">{{ h.kaydeden or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8" class="soluk">Bu filtrelere uyan hareket yok.</td></tr>
+  {% endfor %}
+  </tbody>
+  {% if satirlar %}
+  <tfoot>
+    <tr><td colspan="6">{{ satirlar|length }} hareket · alım tutarı toplamı</td>
+        <td class="sag"><strong>{{ toplam_maliyet|tl }}</strong></td><td></td></tr>
+  </tfoot>
+  {% endif %}
+</table>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block baslik %}{{ baslik }}{% endblock %}
+{% block content %}
+<h1>{{ baslik }}</h1>
+<form method="post" class="form">
+  <label>Firma adı *
+    <input name="firma_adi" value="{{ tedarikci.firma_adi or '' }}" required maxlength="120">
+  </label>
+  <div class="yan-yana">
+    <label>Yetkili kişi
+      <input name="yetkili_kisi" value="{{ tedarikci.yetkili_kisi or '' }}" maxlength="100">
+    </label>
+    <label>Telefon
+      <input name="telefon" type="tel" value="{{ tedarikci.telefon or '' }}" maxlength="20">
+    </label>
+  </div>
+  <label>E-posta
+    <input name="email" type="email" value="{{ tedarikci.email or '' }}" maxlength="120">
+  </label>
+  <label class="onay-kutusu">
+    <input type="checkbox" name="aktif" {{ 'checked' if tedarikci.aktif }}> Aktif (stok girişinde listelenir)
+  </label>
+  <div class="form-butonlar">
+    <button type="submit" class="btn">Kaydet</button>
+    <a class="btn btn-ikincil" href="{{ url_for('tedarikci.detay', tedarikci_id=tedarikci_id) if tedarikci_id else url_for('tedarikci.liste') }}">Vazgeç</a>
+  </div>
+</form>
+{% endblock %}

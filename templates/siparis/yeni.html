@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block baslik %}Yeni sipariş{% endblock %}
+{% block content %}
+<h1>Yeni sipariş</h1>
+<form method="post" class="form form-genis">
+  <label>Müşteri *
+    <select name="musteri_id" required>
+      <option value="">Seçin…</option>
+      {% for mu in musteriler %}
+        <option value="{{ mu.musteri_id }}" {{ 'selected' if mu.musteri_id|string == secili_musteri }}>
+          {{ mu.ad_soyad }}{% if mu.firma_adi %} · {{ mu.firma_adi }}{% endif %}</option>
+      {% endfor %}
+    </select>
+    <small class="soluk">Aşama 4'te müşteri kendi hesabıyla sipariş verecek.</small>
+  </label>
+
+  <h2>Ürünler</h2>
+  <table id="kalemler">
+    <thead><tr><th>Ürün</th><th style="width:8rem">Miktar</th></tr></thead>
+    <tbody>
+    {% for urun_id, miktar in satirlar %}
+      <tr>
+        <td>
+          <select name="urun_id">
+            <option value="">—</option>
+            {% for u in urunler %}
+              <option value="{{ u.urun_id }}" {{ 'selected' if u.urun_id|string == urun_id }}>
+                {{ u.ad }} · {{ u.satis_fiyati|tl }} · stok {{ u.stok_miktari }} {{ u.birim }}</option>
+            {% endfor %}
+          </select>
+        </td>
+        <td><input type="number" name="miktar" min="1" value="{{ miktar }}"></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <button type="button" class="btn btn-ikincil btn-kucuk" id="satir-ekle">+ Satır ekle</button>
+  <p class="soluk kucuk">Fiyatlar ürünün güncel satış fiyatından otomatik alınır. Stok kontrolü sipariş onaylanırken yapılır.</p>
+
+  <div class="form-butonlar">
+    <button type="submit" class="btn">Siparişi oluştur</button>
+    <a class="btn btn-ikincil" href="{{ url_for('siparis.liste') }}">Vazgeç</a>
+  </div>
+</form>
+{% endblock %}
+
+{% block script %}
+<script>
+  // Son satırı kopyalayıp boş hâliyle tabloya ekler
+  document.getElementById("satir-ekle").addEventListener("click", function () {
+    const govde = document.querySelector("#kalemler tbody");
+    const yeni = govde.rows[govde.rows.length - 1].cloneNode(true);
+    yeni.querySelector("select").value = "";
+    yeni.querySelector("input").value = "";
+    govde.appendChild(yeni);
+  });
+</script>
+{% endblock %}

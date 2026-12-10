@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Sipariş #{{ siparis.siparis_id }}{% endblock %}
+{% block content %}
+<p class="geri"><a href="{{ url_for('siparis.liste') }}">← Siparişler</a></p>
+<div class="bolum-baslik">
+  <h1>Sipariş #{{ siparis.siparis_id }} {{ m.durum(siparis.durum) }}</h1>
+  {% if siparis.durum in ('beklemede', 'iptal') %}
+    {{ m.sil_butonu(url_for('siparis.sil', siparis_id=siparis.siparis_id), 'Bu sipariş silinsin mi?') }}
+  {% endif %}
+</div>
+
+{% if siparis.red_nedeni %}
+  <div class="mesaj mesaj-uyari"><strong>Red nedeni:</strong> {{ siparis.red_nedeni }}</div>
+{% endif %}
+
+<div class="iki-sutun">
+  <dl class="bilgi">
+    <dt>Müşteri</dt><dd><a href="{{ url_for('musteri.detay', musteri_id=siparis.musteri_id) }}">{{ siparis.musteri_adi }}</a>
+      {% if siparis.firma_adi %}<span class="soluk">· {{ siparis.firma_adi }}</span>{% endif %}</dd>
+    <dt>Telefon</dt><dd>{{ siparis.telefon or '-' }}</dd>
+    <dt>Adres</dt><dd>{{ siparis.adres }}</dd>
+  </dl>
+  <dl class="bilgi">
+    <dt>Sipariş tarihi</dt><dd>{{ siparis.siparis_tarihi|tarih }}</dd>
+    <dt>İşlem tarihi</dt><dd>{{ siparis.islem_tarihi|tarih }}</dd>
+    <dt>İşleyen personel</dt><dd>{{ siparis.personel_adi or '-' }}</dd>
+  </dl>
+</div>
+
+<h2>Kalemler</h2>
+<table>
+  <thead><tr><th>Ürün</th><th class="sag">Miktar</th><th class="sag">Birim fiyat</th><th class="sag">Tutar</th>
+    {% if siparis.durum == 'beklemede' %}<th class="sag">Şu anki stok</th>{% endif %}</tr></thead>
+  <tbody>
+  {% for k in kalemler %}
+    <tr>
+      <td><a href="{{ url_for('urun.detay', urun_id=k.urun_id) }}">{{ k.ad }}</a> <span class="kod">{{ k.urun_kodu }}</span></td>
+      <td class="sag">{{ k.miktar }} {{ k.birim }}</td>
+      <td class="sag">{{ k.birim_fiyat|tl }}
+        {% if k.birim_fiyat != k.guncel_fiyat %}<br><small class="soluk">bugün {{ k.guncel_fiyat|tl }}</small>{% endif %}</td>
+      <td class="sag">{{ k.tutar|tl }}</td>
+      {% if siparis.durum == 'beklemede' %}
+        <td class="sag {{ 'stok-kritik' if k.stok_miktari < k.miktar }}">{{ k.stok_miktari }}
+          {% if k.stok_miktari < k.miktar %} (yetersiz){% endif %}</td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+  <tfoot>
+    <tr><td colspan="3">Toplam</td><td class="sag"><strong>{{ toplam|tl }}</strong></td>
+      {% if siparis.durum == 'beklemede' %}<td></td>{% endif %}</tr>
+  </tfoot>
+</table>
+<p class="soluk kucuk">Birim fiyat, sipariş anındaki fiyattır; ürüne sonradan zam gelse de bu sipariş değişmez.</p>
+
+{% if siparis.durum == 'beklemede' %}
+<section class="islem-kutusu">
+  <h2>İşlemler</h2>
+  <form method="post" action="{{ url_for('siparis.onayla', siparis_id=siparis.siparis_id) }}" class="satir-ici">
+    <select name="personel_id" required>
+      <option value="">Onaylayan personel…</option>
+      {% for p in personeller %}<option value="{{ p.kullanici_id }}">{{ p.ad_soyad }} ({{ p.rol }})</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn">Onayla</button>
+  </form>
+  <form method="post" action="{{ url_for('siparis.iptal', siparis_id=siparis.siparis_id) }}" class="satir-ici"
+        onsubmit="return confirm('Sipariş iptal edilsin mi?');">
+    <button type="submit" class="btn btn-ikincil">İptal et</button>
+  </form>
+  <p class="soluk kucuk">Onaylarken stok kontrol edilir. Bir ürün bile yetmezse sipariş otomatik reddedilir ve hiçbir stok düşmez.</p>
+</section>
+{% elif siparis.durum == 'onaylandi' %}
+<section class="islem-kutusu">
+  <form method="post" action="{{ url_for('siparis.teslim', siparis_id=siparis.siparis_id) }}" class="satir-ici">
+    <button type="submit" class="btn">Teslim edildi olarak işaretle</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

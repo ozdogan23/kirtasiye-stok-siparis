@@ -1,0 +1,15 @@
+{# Tekrar kullanılan küçük parçalar: {% import "_makrolar.html" as m %} #}
+
+{% macro durum(d) -%}
+  <span class="rozet durum-{{ d }}">{{ DURUM_ETIKETLERI.get(d, d) }}</span>
+{%- endmacro %}
+
+{% macro stok(miktar, kritik, birim="") -%}
+  <span class="{{ 'stok-kritik' if miktar < kritik else '' }}">{{ miktar }} {{ birim }}</span>
+{%- endmacro %}
+
+{% macro sil_butonu(adres, soru) -%}
+  <form method="post" action="{{ adres }}" class="satir-ici" onsubmit="return confirm('{{ soru }}');">
+    <button type="submit" class="btn btn-tehlike btn-kucuk">Sil</button>
+  </form>
+{%- endmacro %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}{{ urun.ad }}{% endblock %}
+{% block content %}
+<p class="geri"><a href="{{ url_for('urun.liste') }}">← Ürünler</a></p>
+<div class="bolum-baslik">
+  <h1>{{ urun.ad }} <span class="kod">{{ urun.urun_kodu }}</span></h1>
+  <div class="islemler">
+    <a class="btn" href="{{ url_for('stok.giris', urun=urun.urun_id) }}">+ Stok girişi</a>
+    <a class="btn btn-ikincil" href="{{ url_for('urun.duzenle', urun_id=urun.urun_id) }}">Düzenle</a>
+    {{ m.sil_butonu(url_for('urun.sil', urun_id=urun.urun_id), 'Bu ürün silinsin mi?') }}
+  </div>
+</div>
+
+<dl class="bilgi">
+  <dt>Kategori</dt><dd>{{ urun.kategori_adi }}</dd>
+  <dt>Satış fiyatı</dt><dd>{{ urun.satis_fiyati|tl }} / {{ urun.birim }}</dd>
+  <dt>Stok</dt><dd>{{ m.stok(urun.stok_miktari, urun.kritik_seviye, urun.birim) }}
+    {% if urun.stok_miktari < urun.kritik_seviye %}<span class="rozet durum-reddedildi">Kritik</span>{% endif %}</dd>
+  <dt>Kritik seviye</dt><dd>{{ urun.kritik_seviye }} {{ urun.birim }}</dd>
+</dl>
+
+<h2>Stok hareketleri</h2>
+<p class="soluk kucuk">Stok bu hareketlerden oluşur; ürün stoğunu veritabanındaki trigger günceller.</p>
+<table>
+  <thead><tr><th>Tarih</th><th>Tip</th><th class="sag">Miktar</th><th>Kaynak</th><th class="sag">Birim maliyet</th><th>Kaydeden</th></tr></thead>
+  <tbody>
+  {% for h in hareketler %}
+    <tr>
+      <td>{{ h.hareket_tarihi|tarih }}</td>
+      <td>{% if h.hareket_tipi == 'giris' %}<span class="rozet durum-onaylandi">Giriş</span>{% else %}<span class="rozet durum-iptal">Çıkış</span>{% endif %}</td>
+      <td class="sag">{{ '+' if h.hareket_tipi == 'giris' else '−' }}{{ h.miktar }}</td>
+      <td>{% if h.siparis_id %}<a href="{{ url_for('siparis.detay', siparis_id=h.siparis_id) }}">Sipariş #{{ h.siparis_id }}</a>{% else %}{{ h.firma_adi }}{% endif %}</td>
+      <td class="sag">{{ h.birim_maliyet|tl if h.birim_maliyet is not none else '' }}</td>
+      <td class="soluk">{{ h.kaydeden or '' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="soluk">Henüz hareket yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

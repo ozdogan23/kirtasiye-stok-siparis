@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Kategoriler{% endblock %}
+{% block content %}
+<div class="bolum-baslik">
+  <h1>Kategoriler</h1>
+  <a class="btn" href="{{ url_for('kategori.ekle') }}">+ Yeni kategori</a>
+</div>
+
+<table>
+  <thead><tr><th>Ad</th><th>Açıklama</th><th class="sag">Ürün sayısı</th><th></th></tr></thead>
+  <tbody>
+  {% for k in kategoriler %}
+    <tr>
+      <td><a href="{{ url_for('urun.liste', kategori=k.kategori_id) }}">{{ k.ad }}</a></td>
+      <td class="soluk">{{ k.aciklama or '' }}</td>
+      <td class="sag">{{ k.urun_sayisi }}</td>
+      <td class="islemler">
+        <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('kategori.duzenle', kategori_id=k.kategori_id) }}">Düzenle</a>
+        {{ m.sil_butonu(url_for('kategori.sil', kategori_id=k.kategori_id), 'Bu kategori silinsin mi?') }}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="soluk">Henüz kategori yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

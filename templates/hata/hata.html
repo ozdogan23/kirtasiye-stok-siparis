@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block baslik %}Hata {{ kod }}{% endblock %}
+{% block content %}
+<div class="hata-sayfa">
+  <p class="hata-kod">{{ kod }}</p>
+  <p>{{ mesaj }}</p>
+  <a class="btn" href="{{ url_for('anasayfa') }}">Ana sayfaya dön</a>
+</div>
+{% endblock %}

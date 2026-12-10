@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}{{ musteri.ad_soyad }}{% endblock %}
+{% block content %}
+<p class="geri"><a href="{{ url_for('musteri.liste') }}">← Müşteriler</a></p>
+<h1>{{ musteri.ad_soyad }}</h1>
+<dl class="bilgi">
+  <dt>Firma</dt><dd>{{ musteri.firma_adi or '-' }}</dd>
+  <dt>E-posta</dt><dd>{{ musteri.email }}</dd>
+  <dt>Telefon</dt><dd>{{ musteri.telefon or '-' }}</dd>
+  <dt>Adres</dt><dd>{{ musteri.adres }}</dd>
+  <dt>Kayıt tarihi</dt><dd>{{ musteri.kayit_tarihi|tarih(false) }}</dd>
+</dl>
+
+<h2>Siparişleri</h2>
+<table>
+  <thead><tr><th>#</th><th>Tarih</th><th>Durum</th><th class="sag">Toplam</th></tr></thead>
+  <tbody>
+  {% for s in siparisler %}
+    <tr>
+      <td><a href="{{ url_for('siparis.detay', siparis_id=s.siparis_id) }}">#{{ s.siparis_id }}</a></td>
+      <td>{{ s.siparis_tarihi|tarih }}</td>
+      <td>{{ m.durum(s.durum) }}</td>
+      <td class="sag">{{ s.toplam|tl }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="4" class="soluk">Henüz sipariş yok.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

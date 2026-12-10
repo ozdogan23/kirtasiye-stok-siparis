@@ -11,6 +11,7 @@ from flask import Flask, g, jsonify, redirect, render_template, request, url_for
 from sqlalchemy import URL, func, select
 from sqlalchemy.orm import joinedload
 from werkzeug.exceptions import HTTPException
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from models import Siparis, Tedarikci, Urun, db
 from routes.api import bp as api_bp
@@ -35,8 +36,11 @@ def veritabani_adresi():
     Yayındaki sunucu tek bir DATABASE_URL verir; yerelde DB_HOST, DB_NAME... kullanılır."""
     url = os.environ.get("DATABASE_URL")
     if url:
-        # Bazı servisler "postgres://" verir; SQLAlchemy "postgresql://" bekler
-        return url.replace("postgres://", "postgresql://", 1)
+        # Render "postgres://..." veya "postgresql://..." verir; sürücüyü (psycopg2) açıkça belirtiyoruz
+        for onek in ("postgres://", "postgresql://"):
+            if url.startswith(onek):
+                return "postgresql+psycopg2://" + url[len(onek):]
+        return url
     return URL.create(
         "postgresql+psycopg2",
         username=os.environ.get("DB_USER", "postgres"),
@@ -50,14 +54,26 @@ def veritabani_adresi():
 app.config["SQLALCHEMY_DATABASE_URI"] = veritabani_adresi()
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True,
                                            "connect_args": {"client_encoding": "utf8"}}
-app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "gelistirme-icin-gecici-anahtar")
+
+# Yayın ortamı mı? (Render'da HTTPS_ZORUNLU=1 tanımlıdır; yerelde tanımlı değildir)
+YAYIN = os.environ.get("HTTPS_ZORUNLU") == "1"
+
+app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY") or "gelistirme-icin-gecici-anahtar"
+if YAYIN and app.config["SECRET_KEY"] == "gelistirme-icin-gecici-anahtar":
+    raise RuntimeError("Yayın ortamında SECRET_KEY ortam değişkeni tanımlanmalı.")
 
 # Oturum çerezi güvenliği
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,      # JavaScript çerezi okuyamaz (XSS ile çalınamaz)
     SESSION_COOKIE_SAMESITE="Lax",     # başka sitelerden gelen POST'larda çerez gönderilmez
+    SESSION_COOKIE_SECURE=YAYIN,       # yayında çerez yalnızca HTTPS üzerinden gönderilir
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
+
+if YAYIN:
+    # Render gibi servislerde istek önce bir proxy'ye (HTTPS'i çözen sunucu) gelir.
+    # ProxyFix, Flask'ın isteğin aslında HTTPS ile geldiğini anlamasını sağlar.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
 # SQLAlchemy'yi uygulamaya bağla (her istek sonunda oturum otomatik kapanır)
 db.init_app(app)
@@ -86,6 +102,9 @@ def guvenlik_basliklari(yanit):
     yanit.headers["X-Content-Type-Options"] = "nosniff"
     yanit.headers["X-Frame-Options"] = "DENY"
     yanit.headers["Referrer-Policy"] = "same-origin"
+    if YAYIN:
+        # HSTS: tarayıcı bu siteye bundan sonra yalnızca HTTPS ile bağlanır
+        yanit.headers["Strict-Transport-Security"] = "max-age=31536000"
     return yanit
 
 

@@ -3,3 +3,4 @@ Flask-SQLAlchemy>=3.1
 psycopg2-binary>=2.9
 python-dotenv>=1.0
 pytest>=8.0
+gunicorn>=22.0; platform_system != "Windows"

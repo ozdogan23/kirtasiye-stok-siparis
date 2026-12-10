@@ -5,7 +5,9 @@ Web Programlama ve Veritabanı Sistemleri · Proje 5 · Pınar Özdoğan (230304
 Bir kırtasiyenin tedarikçi alımlarını ve müşteri siparişlerini stok üzerinden yöneten web uygulaması.
 Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomatik reddedilir.
 
-**Teknolojiler:** Flask · PostgreSQL · SQLAlchemy ORM (Flask-SQLAlchemy) · Jinja2 · werkzeug.security · Chart.js · pytest · Postman
+**Teknolojiler:** Flask · PostgreSQL · SQLAlchemy ORM (Flask-SQLAlchemy) · Jinja2 · werkzeug.security · Chart.js · pytest · Postman · gunicorn · Render
+
+**Canlı adres:** https://BURAYA-RENDER-ADRESINIZ.onrender.com
 
 ## Kurulum (Windows)
 
@@ -13,6 +15,8 @@ Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomati
    - `veritabani/01_sema.sql` (tablolar, trigger'lar, `siparis_onayla()` fonksiyonu) — veritabanı zaten kuruluysa atlayın
    - `veritabani/02_ornek_veri_ve_sifirla.sql` (örnek veri, gerçek şifre hash'leriyle)
    - `veritabani/03_indexler.sql` (index'ler)
+
+   Alternatif: veritabanı boşsa `python veritabani_kur.py` üç dosyayı sırayla çalıştırır (3. adımdan sonra).
 2. Proje klasöründe bir terminal açıp sanal ortam kurun:
    ```
    python -m venv venv
@@ -39,6 +43,9 @@ Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomati
 
 ```
 app.py              Uygulama: ayarlar, güvenlik başlıkları, ana sayfa, hata sayfaları
+veritabani_kur.py   SQL dosyalarından veritabanını kurar / örnek veriyi sıfırlar
+render.yaml         Render yayın ayarları (web servisi + PostgreSQL)
+YAYINA_ALMA.md      Adım adım yayına alma rehberi
 models.py           SQLAlchemy ORM modelleri (8 tablo, ilişkiler, index'ler)
 servisler.py        Sipariş iş mantığı (web ve API ortak kullanır)
 hatalar.py          Veritabanı hatalarını Türkçe mesaja ve HTTP koduna çevirme
@@ -146,3 +153,16 @@ python -m pytest -v
 **Postman:** Postman'de *Import* ile `postman/kirtasiye_api.postman_collection.json` dosyasını açın.
 Uygulama çalışırken koleksiyonu *Run* ile sırayla çalıştırın. Başlamadan önce
 `02_ornek_veri_ve_sifirla.sql` ile veriyi sıfırlayın.
+
+## Aşama 6 — Yayına alma
+
+Uygulama Render'da yayınlanır; Render `*.onrender.com` adresine otomatik HTTPS sertifikası verir.
+Adım adım anlatım: **[YAYINA_ALMA.md](YAYINA_ALMA.md)**.
+
+| Yayın ortamında | Nasıl |
+|---|---|
+| Sunucu | `gunicorn app:app` (Flask'ın geliştirme sunucusu yayında kullanılmaz, `debug` kapalı) |
+| HTTPS | Render'ın sertifikası; `ProxyFix` ile Flask isteğin HTTPS olduğunu bilir; HSTS başlığı |
+| Gizli bilgiler | `SECRET_KEY` ve `DATABASE_URL` koda yazılmaz, ortam değişkenidir; `SECRET_KEY` tanımlı değilse uygulama yayında başlamaz |
+| Çerez | Yayında `Secure` (yalnız HTTPS), her ortamda `HttpOnly` ve `SameSite=Lax` |
+| Veritabanı | Render PostgreSQL; `python veritabani_kur.py` şema + trigger + örnek veri + index kurar |

@@ -1,0 +1,29 @@
+# Render "Blueprint" dosyası: web servisi ve PostgreSQL veritabanını birlikte tanımlar.
+# Render panelinde New + > Blueprint > bu repoyu seçince ikisi otomatik oluşturulur.
+# Render, *.onrender.com adresine otomatik HTTPS sertifikası verir.
+
+databases:
+  - name: kirtasiye-db
+    plan: free
+    databaseName: kirtasiye
+    user: kirtasiye
+
+services:
+  - type: web
+    name: kirtasiye
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --workers 2 --bind 0.0.0.0:$PORT
+    healthCheckPath: /giris
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kirtasiye-db
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true      # Render rastgele, uzun bir anahtar üretir
+      - key: HTTPS_ZORUNLU
+        value: "1"               # güvenli çerez, HSTS, ProxyFix açılır

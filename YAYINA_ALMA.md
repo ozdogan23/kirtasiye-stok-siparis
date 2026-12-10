@@ -33,13 +33,14 @@ Render'daki veritabanı boş gelir. İki yoldan birini seçin:
 **Yol A: Kendi bilgisayarınızdan script ile (önerilen)**
 
 1. Render panelinde `kirtasiye-db` → **Connect** → **External Database URL** değerini kopyalayın.
-2. Proje klasöründe, sanal ortam açıkken:
+2. VS Code terminalinde (PowerShell), proje klasöründe, sanal ortam açıkken:
    ```
-   set DATABASE_URL=buraya-kopyaladiginiz-adres
+   $env:DATABASE_URL="buraya-kopyaladiginiz-adres"
    python veritabani_kur.py
    ```
+   Adres tırnak içinde olmalı.
    `Hazır: 8 ürün, 7 kullanıcı.` yazısını görmelisiniz.
-3. Terminali kapatın (ya da `set DATABASE_URL=` ile temizleyin). Yoksa yerel uygulamanız da Render'a bağlanır.
+3. Terminali kapatın (ya da `Remove-Item Env:DATABASE_URL` ile temizleyin). Yoksa yerel uygulamanız da Render'a bağlanır.
 
 **Yol B: pgAdmin ile**
 

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block baslik %}Giriş{% endblock %}
+{% block content %}
+<div class="giris-kutusu">
+  <h1>Giriş yap</h1>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>E-posta
+      <input name="email" type="email" value="{{ email }}" required autofocus autocomplete="username">
+    </label>
+    <label>Şifre
+      <input name="sifre" type="password" required autocomplete="current-password">
+    </label>
+    <button type="submit" class="btn">Giriş yap</button>
+  </form>
+  <p>Hesabınız yok mu? <a href="{{ url_for('auth.kayit') }}">Müşteri olarak kayıt olun</a></p>
+
+  <details class="demo-hesaplar">
+    <summary>Demo hesaplar (şifre: Demo1234)</summary>
+    <ul>
+      <li><strong>İşletme sahibi:</strong> sahip@kirtasiye.test</li>
+      <li><strong>Personel:</strong> ayse@kirtasiye.test</li>
+      <li><strong>Müşteri:</strong> elif@ornek.test</li>
+    </ul>
+  </details>
+</div>
+{% endblock %}

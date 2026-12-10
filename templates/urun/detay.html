@@ -6,9 +6,15 @@
 <div class="bolum-baslik">
   <h1>{{ urun.ad }} <span class="kod">{{ urun.urun_kodu }}</span></h1>
   <div class="islemler">
-    <a class="btn" href="{{ url_for('stok.giris', urun=urun.urun_id) }}">+ Stok girişi</a>
-    <a class="btn btn-ikincil" href="{{ url_for('urun.duzenle', urun_id=urun.urun_id) }}">Düzenle</a>
-    {{ m.sil_butonu(url_for('urun.sil', urun_id=urun.urun_id), 'Bu ürün silinsin mi?') }}
+    {% if rol('musteri') %}
+      {% if urun.stok_miktari > 0 %}<a class="btn" href="{{ url_for('siparis.yeni', urun=urun.urun_id) }}">Sipariş ver</a>{% endif %}
+    {% else %}
+      <a class="btn" href="{{ url_for('stok.giris', urun=urun.urun_id) }}">+ Stok girişi</a>
+    {% endif %}
+    {% if rol('sahip') %}
+      <a class="btn btn-ikincil" href="{{ url_for('urun.duzenle', urun_id=urun.urun_id) }}">Düzenle</a>
+      {{ m.sil_butonu(url_for('urun.sil', urun_id=urun.urun_id), 'Bu ürün silinsin mi?') }}
+    {% endif %}
   </div>
 </div>
 
@@ -16,9 +22,11 @@
   <dt>Kategori</dt><dd>{{ urun.kategori_adi }}</dd>
   <dt>Satış fiyatı</dt><dd>{{ urun.satis_fiyati|tl }} / {{ urun.birim }}</dd>
   <dt>Stok</dt><dd>{{ m.stok(urun.stok_miktari, urun.kritik_seviye, urun.birim) }}
-    {% if urun.stok_miktari < urun.kritik_seviye %}<span class="rozet durum-reddedildi">Kritik</span>{% endif %}</dd>
-  <dt>Kritik seviye</dt><dd>{{ urun.kritik_seviye }} {{ urun.birim }}</dd>
+    {% if urun.stok_miktari < urun.kritik_seviye and not rol('musteri') %}<span class="rozet durum-reddedildi">Kritik</span>{% endif %}</dd>
+  {% if not rol('musteri') %}<dt>Kritik seviye</dt><dd>{{ urun.kritik_seviye }} {{ urun.birim }}</dd>{% endif %}
 </dl>
+
+{% if not rol('musteri') %}
 
 <h2>Stok hareketleri</h2>
 <p class="soluk kucuk">Stok bu hareketlerden oluşur; ürün stoğunu veritabanındaki trigger günceller.</p>
@@ -39,4 +47,5 @@
   {% endfor %}
   </tbody>
 </table>
+{% endif %}
 {% endblock %}

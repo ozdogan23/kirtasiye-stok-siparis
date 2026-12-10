@@ -2,10 +2,10 @@
 {% import "_makrolar.html" as m %}
 {% block baslik %}Sipariş #{{ siparis.siparis_id }}{% endblock %}
 {% block content %}
-<p class="geri"><a href="{{ url_for('siparis.liste') }}">← Siparişler</a></p>
+<p class="geri"><a href="{{ url_for('siparis.liste') }}">← {{ 'Siparişlerim' if rol('musteri') else 'Siparişler' }}</a></p>
 <div class="bolum-baslik">
   <h1>Sipariş #{{ siparis.siparis_id }} {{ m.durum(siparis.durum) }}</h1>
-  {% if siparis.durum in ('beklemede', 'iptal') %}
+  {% if rol('sahip') and siparis.durum in ('beklemede', 'iptal') %}
     {{ m.sil_butonu(url_for('siparis.sil', siparis_id=siparis.siparis_id), 'Bu sipariş silinsin mi?') }}
   {% endif %}
 </div>
@@ -16,7 +16,9 @@
 
 <div class="iki-sutun">
   <dl class="bilgi">
-    <dt>Müşteri</dt><dd><a href="{{ url_for('musteri.detay', musteri_id=siparis.musteri_id) }}">{{ siparis.musteri_adi }}</a>
+    <dt>Müşteri</dt><dd>
+      {% if rol('musteri') %}{{ siparis.musteri_adi }}
+      {% else %}<a href="{{ url_for('musteri.detay', musteri_id=siparis.musteri_id) }}">{{ siparis.musteri_adi }}</a>{% endif %}
       {% if siparis.firma_adi %}<span class="soluk">· {{ siparis.firma_adi }}</span>{% endif %}</dd>
     <dt>Telefon</dt><dd>{{ siparis.telefon or '-' }}</dd>
     <dt>Adres</dt><dd>{{ siparis.adres }}</dd>
@@ -28,10 +30,11 @@
   </dl>
 </div>
 
+{% set stok_goster = siparis.durum == 'beklemede' and not rol('musteri') %}
 <h2>Kalemler</h2>
 <table>
   <thead><tr><th>Ürün</th><th class="sag">Miktar</th><th class="sag">Birim fiyat</th><th class="sag">Tutar</th>
-    {% if siparis.durum == 'beklemede' %}<th class="sag">Şu anki stok</th>{% endif %}</tr></thead>
+    {% if stok_goster %}<th class="sag">Şu anki stok</th>{% endif %}</tr></thead>
   <tbody>
   {% for k in kalemler %}
     <tr>
@@ -40,7 +43,7 @@
       <td class="sag">{{ k.birim_fiyat|tl }}
         {% if k.birim_fiyat != k.guncel_fiyat %}<br><small class="soluk">bugün {{ k.guncel_fiyat|tl }}</small>{% endif %}</td>
       <td class="sag">{{ k.tutar|tl }}</td>
-      {% if siparis.durum == 'beklemede' %}
+      {% if stok_goster %}
         <td class="sag {{ 'stok-kritik' if k.stok_miktari < k.miktar }}">{{ k.stok_miktari }}
           {% if k.stok_miktari < k.miktar %} (yetersiz){% endif %}</td>
       {% endif %}
@@ -49,7 +52,7 @@
   </tbody>
   <tfoot>
     <tr><td colspan="3">Toplam</td><td class="sag"><strong>{{ toplam|tl }}</strong></td>
-      {% if siparis.durum == 'beklemede' %}<td></td>{% endif %}</tr>
+      {% if stok_goster %}<td></td>{% endif %}</tr>
   </tfoot>
 </table>
 <p class="soluk kucuk">Birim fiyat, sipariş anındaki fiyattır; ürüne sonradan zam gelse de bu sipariş değişmez.</p>
@@ -57,22 +60,27 @@
 {% if siparis.durum == 'beklemede' %}
 <section class="islem-kutusu">
   <h2>İşlemler</h2>
+  {% if not rol('musteri') %}
   <form method="post" action="{{ url_for('siparis.onayla', siparis_id=siparis.siparis_id) }}" class="satir-ici">
-    <select name="personel_id" required>
-      <option value="">Onaylayan personel…</option>
-      {% for p in personeller %}<option value="{{ p.kullanici_id }}">{{ p.ad_soyad }} ({{ p.rol }})</option>{% endfor %}
-    </select>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn">Onayla</button>
   </form>
+  {% endif %}
   <form method="post" action="{{ url_for('siparis.iptal', siparis_id=siparis.siparis_id) }}" class="satir-ici"
-        onsubmit="return confirm('Sipariş iptal edilsin mi?');">
-    <button type="submit" class="btn btn-ikincil">İptal et</button>
+        data-onay="Sipariş iptal edilsin mi?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn btn-ikincil">{{ 'Siparişimi iptal et' if rol('musteri') else 'İptal et' }}</button>
   </form>
-  <p class="soluk kucuk">Onaylarken stok kontrol edilir. Bir ürün bile yetmezse sipariş otomatik reddedilir ve hiçbir stok düşmez.</p>
+  {% if rol('musteri') %}
+    <p class="soluk kucuk">Siparişiniz personel onayı bekliyor. Onaylanana kadar iptal edebilirsiniz.</p>
+  {% else %}
+    <p class="soluk kucuk">Onaylarken stok kontrol edilir. Bir ürün bile yetmezse sipariş otomatik reddedilir ve hiçbir stok düşmez.</p>
+  {% endif %}
 </section>
-{% elif siparis.durum == 'onaylandi' %}
+{% elif siparis.durum == 'onaylandi' and not rol('musteri') %}
 <section class="islem-kutusu">
   <form method="post" action="{{ url_for('siparis.teslim', siparis_id=siparis.siparis_id) }}" class="satir-ici">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn">Teslim edildi olarak işaretle</button>
   </form>
 </section>

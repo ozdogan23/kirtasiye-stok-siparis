@@ -8,6 +8,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from yetki import giris_gerekli, rol, rol_gerekli
 
 bp = Blueprint("urun", __name__, url_prefix="/urunler")
 
@@ -31,6 +32,7 @@ def _kategoriler():
 
 
 @bp.route("/")
+@giris_gerekli
 def liste():
     arama = request.args.get("q", "").strip()
     kategori_id = request.args.get("kategori", type=int)
@@ -60,8 +62,11 @@ def liste():
 
 
 @bp.route("/<int:urun_id>")
+@giris_gerekli
 def detay(urun_id):
     urun = _urun_getir(urun_id)
+    if rol("musteri"):  # müşteri maliyet ve stok hareketlerini görmez
+        return render_template("urun/detay.html", urun=urun, hareketler=[])
     hareketler = sorgu(
         """
         SELECT h.hareket_tarihi, h.hareket_tipi, h.miktar, h.birim_maliyet,
@@ -93,6 +98,7 @@ def _formu_oku():
 
 
 @bp.route("/ekle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def ekle():
     if request.method == "POST":
         veri, hatalar = _formu_oku()
@@ -122,6 +128,7 @@ def ekle():
 
 
 @bp.route("/<int:urun_id>/duzenle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def duzenle(urun_id):
     urun = _urun_getir(urun_id)
     if request.method == "POST":
@@ -151,6 +158,7 @@ def duzenle(urun_id):
 
 
 @bp.route("/<int:urun_id>/sil", methods=["POST"])
+@rol_gerekli("sahip")
 def sil(urun_id):
     urun = _urun_getir(urun_id)
     try:

@@ -5,13 +5,18 @@ Durum makinesi veritabanındaki trg_durum_gecisi trigger'ı ile korunur:
     onaylandi -> teslim_edildi
 Onay işlemi veritabanındaki siparis_onayla() fonksiyonunu çağırır:
 stok yeterliyse stok düşer, bir kalem bile yetmezse sipariş reddedilir.
+
+Yetkiler:
+    müşteri  -> yalnızca KENDİ siparişlerini görür, sipariş verir, bekleyen siparişini iptal eder
+    personel -> tüm siparişleri görür, onaylar, teslim eder, telefonla gelen siparişi girer
+    sahip    -> personelin yaptıkları + sipariş silme
 """
 import psycopg2
 import psycopg2.extras
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
 
 from db import calistir, get_db, hata_mesaji, sorgu
-from routes.ortak import personel_listesi, personel_mi
+from yetki import giris_gerekli, rol, rol_gerekli
 
 bp = Blueprint("siparis", __name__, url_prefix="/siparisler")
 
@@ -31,17 +36,25 @@ def _siparis_getir(siparis_id):
         """,
         (siparis_id,), tek=True,
     )
-    if siparis is None:
+    # Müşteri başkasının siparişini açmaya çalışırsa "yok" deriz (403 bile demeyiz:
+    # böylece hangi sipariş numaralarının var olduğu da anlaşılmaz)
+    if siparis is None or (rol("musteri") and siparis["musteri_id"] != g.kullanici["id"]):
         abort(404)
     return siparis
 
 
 @bp.route("/")
+@giris_gerekli
 def liste():
     durum = request.args.get("durum", "")
-    kosul, params = "", []
-    if durum in ("beklemede", "onaylandi", "reddedildi", "iptal", "teslim_edildi"):
-        kosul, params = "WHERE s.durum = %s", [durum]
+    kosullar, params = [], []
+    if rol("musteri"):
+        kosullar.append("s.musteri_id = %s")
+        params.append(g.kullanici["id"])
+    if durum in DURUMLAR:
+        kosullar.append("s.durum = %s")
+        params.append(durum)
+    where = ("WHERE " + " AND ".join(kosullar)) if kosullar else ""
 
     # JOIN + GROUP BY + SUM: toplam tutar saklanmaz, her seferinde hesaplanır
     siparisler = sorgu(
@@ -52,19 +65,24 @@ def liste():
           FROM siparis s
           JOIN kullanici k            ON k.kullanici_id = s.musteri_id
           LEFT JOIN siparis_kalemi sk ON sk.siparis_id = s.siparis_id
-          {kosul}
+          {where}
          GROUP BY s.siparis_id, s.siparis_tarihi, s.durum, k.ad_soyad
          ORDER BY s.siparis_id DESC
         """,
         params,
     )
+    sayi_kosulu, sayi_param = ("WHERE musteri_id = %s", [g.kullanici["id"]]) if rol("musteri") else ("", [])
     sayilar = {s["durum"]: s["adet"] for s in sorgu(
-        "SELECT durum, COUNT(*) AS adet FROM siparis GROUP BY durum")}
+        f"SELECT durum, COUNT(*) AS adet FROM siparis {sayi_kosulu} GROUP BY durum", sayi_param)}
     return render_template("siparis/liste.html", siparisler=siparisler, secili_durum=durum,
                            sayilar=sayilar)
 
 
+DURUMLAR = ("beklemede", "onaylandi", "reddedildi", "iptal", "teslim_edildi")
+
+
 @bp.route("/<int:siparis_id>")
+@giris_gerekli
 def detay(siparis_id):
     siparis = _siparis_getir(siparis_id)
     kalemler = sorgu(
@@ -80,26 +98,28 @@ def detay(siparis_id):
         (siparis_id,),
     )
     toplam = sum(k["tutar"] for k in kalemler)
-    return render_template("siparis/detay.html", siparis=siparis, kalemler=kalemler,
-                           toplam=toplam, personeller=personel_listesi())
+    return render_template("siparis/detay.html", siparis=siparis, kalemler=kalemler, toplam=toplam)
 
 
 # ---------------------------------------------------------------------------
 # Yeni sipariş
 # ---------------------------------------------------------------------------
 def _yeni_form_secenekleri():
-    return {
-        # Yalnızca rolü "musteri" olan kullanıcılar listelenir
-        "musteriler": sorgu(
+    secenekler = {
+        "urunler": sorgu("SELECT urun_id, ad, birim, satis_fiyati, stok_miktari FROM urun ORDER BY ad"),
+        "musteriler": [],
+    }
+    if not rol("musteri"):
+        # Personel telefonla gelen siparişi müşteri adına girer
+        secenekler["musteriler"] = sorgu(
             """
             SELECT m.musteri_id, k.ad_soyad, m.firma_adi
               FROM musteri m JOIN kullanici k ON k.kullanici_id = m.musteri_id
              WHERE k.rol = 'musteri'
              ORDER BY k.ad_soyad
             """
-        ),
-        "urunler": sorgu("SELECT urun_id, ad, birim, satis_fiyati, stok_miktari FROM urun ORDER BY ad"),
-    }
+        )
+    return secenekler
 
 
 def _kalemleri_oku():
@@ -139,14 +159,18 @@ def _musteri_mi(musteri_id):
 
 
 @bp.route("/yeni", methods=["GET", "POST"])
+@giris_gerekli
 def yeni():
     if request.method == "POST":
         hatalar = []
-        try:
-            musteri_id = int(request.form.get("musteri_id", ""))
-        except ValueError:
-            musteri_id = None
-            hatalar.append("Müşteri seçilmeli.")
+        if rol("musteri"):
+            musteri_id = g.kullanici["id"]  # müşteri yalnızca kendi adına sipariş verebilir
+        else:
+            try:
+                musteri_id = int(request.form.get("musteri_id", ""))
+            except ValueError:
+                musteri_id = None
+                hatalar.append("Müşteri seçilmeli.")
         if musteri_id and not _musteri_mi(musteri_id):
             hatalar.append("Seçilen kişi müşteri değil.")
         kalemler, kalem_hatalari = _kalemleri_oku()
@@ -185,9 +209,12 @@ def yeni():
             flash(h, "hata")
         satirlar = list(zip(request.form.getlist("urun_id"), request.form.getlist("miktar")))
         return render_template("siparis/yeni.html", secili_musteri=request.form.get("musteri_id", ""),
-                               satirlar=satirlar, **_yeni_form_secenekleri())
+                               satirlar=satirlar, **_yeni_form_secenekleri()), 400
 
     satirlar = [("", "")] * BOS_SATIR_SAYISI
+    # Ürün sayfasından "Sipariş ver" ile gelindiyse ilk satırda o ürün seçili olsun
+    if request.args.get("urun"):
+        satirlar = [(request.args["urun"], "1")] + satirlar[1:]
     return render_template("siparis/yeni.html", secili_musteri="", satirlar=satirlar,
                            **_yeni_form_secenekleri())
 
@@ -196,20 +223,13 @@ def yeni():
 # Durum değiştiren işlemler (hepsi POST)
 # ---------------------------------------------------------------------------
 @bp.route("/<int:siparis_id>/onayla", methods=["POST"])
+@rol_gerekli("sahip", "personel")
 def onayla(siparis_id):
     _siparis_getir(siparis_id)
     try:
-        personel_id = int(request.form.get("personel_id", ""))
-    except ValueError:
-        flash("Onaylayan personel seçilmeli.", "hata")
-        return redirect(url_for("siparis.detay", siparis_id=siparis_id))
-    if not personel_mi(personel_id):
-        flash("Siparişi yalnızca personel veya işletme sahibi onaylayabilir.", "hata")
-        return redirect(url_for("siparis.detay", siparis_id=siparis_id))
-
-    try:
-        # Bütün iş kuralı veritabanındaki fonksiyonda: stok kontrolü + düşme tek transaction
-        sonuc = calistir("SELECT siparis_onayla(%s, %s) AS sonuc", (siparis_id, personel_id),
+        # Bütün iş kuralı veritabanındaki fonksiyonda: stok kontrolü + düşme tek transaction.
+        # Onaylayan personel formdan değil, oturumdan alınır.
+        sonuc = calistir("SELECT siparis_onayla(%s, %s) AS sonuc", (siparis_id, g.kullanici["id"]),
                          donen=True)["sonuc"]
         if sonuc == "onaylandi":
             flash(f"Sipariş #{siparis_id} onaylandı, stoklar düşüldü.", "basari")
@@ -223,10 +243,13 @@ def onayla(siparis_id):
 
 
 def _durum_degistir(siparis_id, yeni_durum, basari_mesaji):
-    _siparis_getir(siparis_id)
     try:
-        calistir("UPDATE siparis SET durum = %s, islem_tarihi = NOW() WHERE siparis_id = %s",
-                 (yeni_durum, siparis_id))
+        calistir(
+            """UPDATE siparis SET durum = %s, islem_tarihi = NOW(),
+                      isleyen_personel_id = COALESCE(%s, isleyen_personel_id)
+                WHERE siparis_id = %s""",
+            (yeni_durum, None if rol("musteri") else g.kullanici["id"], siparis_id),
+        )
         flash(basari_mesaji, "basari")
     except psycopg2.Error as e:
         # Geçersiz geçişleri (ör. iptal -> onaylandi) trigger engeller
@@ -235,16 +258,21 @@ def _durum_degistir(siparis_id, yeni_durum, basari_mesaji):
 
 
 @bp.route("/<int:siparis_id>/iptal", methods=["POST"])
+@giris_gerekli
 def iptal(siparis_id):
+    _siparis_getir(siparis_id)  # müşteri başkasının siparişine erişemez
     return _durum_degistir(siparis_id, "iptal", f"Sipariş #{siparis_id} iptal edildi.")
 
 
 @bp.route("/<int:siparis_id>/teslim", methods=["POST"])
+@rol_gerekli("sahip", "personel")
 def teslim(siparis_id):
+    _siparis_getir(siparis_id)
     return _durum_degistir(siparis_id, "teslim_edildi", f"Sipariş #{siparis_id} teslim edildi.")
 
 
 @bp.route("/<int:siparis_id>/sil", methods=["POST"])
+@rol_gerekli("sahip")
 def sil(siparis_id):
     siparis = _siparis_getir(siparis_id)
     # Onaylanmış/teslim edilmiş siparişin stok hareketi vardır; geçmiş kayıt silinmez

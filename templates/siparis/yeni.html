@@ -3,6 +3,10 @@
 {% block content %}
 <h1>Yeni sipariş</h1>
 <form method="post" class="form form-genis">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if rol('musteri') %}
+    <p class="soluk">Sipariş <strong>{{ g.kullanici.ad }}</strong> adına oluşturulacak.</p>
+  {% else %}
   <label>Müşteri *
     <select name="musteri_id" required>
       <option value="">Seçin…</option>
@@ -11,12 +15,13 @@
           {{ mu.ad_soyad }}{% if mu.firma_adi %} · {{ mu.firma_adi }}{% endif %}</option>
       {% endfor %}
     </select>
-    <small class="soluk">Aşama 4'te müşteri kendi hesabıyla sipariş verecek.</small>
+    <small class="soluk">Telefonla gelen siparişi müşteri adına girebilirsiniz.</small>
   </label>
+  {% endif %}
 
   <h2>Ürünler</h2>
   <table id="kalemler">
-    <thead><tr><th>Ürün</th><th style="width:8rem">Miktar</th></tr></thead>
+    <thead><tr><th>Ürün</th><th class="miktar-sutunu">Miktar</th></tr></thead>
     <tbody>
     {% for urun_id, miktar in satirlar %}
       <tr>
@@ -42,17 +47,4 @@
     <a class="btn btn-ikincil" href="{{ url_for('siparis.liste') }}">Vazgeç</a>
   </div>
 </form>
-{% endblock %}
-
-{% block script %}
-<script>
-  // Son satırı kopyalayıp boş hâliyle tabloya ekler
-  document.getElementById("satir-ekle").addEventListener("click", function () {
-    const govde = document.querySelector("#kalemler tbody");
-    const yeni = govde.rows[govde.rows.length - 1].cloneNode(true);
-    yeni.querySelector("select").value = "";
-    yeni.querySelector("input").value = "";
-    govde.appendChild(yeni);
-  });
-</script>
 {% endblock %}

@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bolum-baslik">
   <h1>Kategoriler</h1>
-  <a class="btn" href="{{ url_for('kategori.ekle') }}">+ Yeni kategori</a>
+  {% if rol('sahip') %}<a class="btn" href="{{ url_for('kategori.ekle') }}">+ Yeni kategori</a>{% endif %}
 </div>
 
 <table>
@@ -15,10 +15,10 @@
       <td><a href="{{ url_for('urun.liste', kategori=k.kategori_id) }}">{{ k.ad }}</a></td>
       <td class="soluk">{{ k.aciklama or '' }}</td>
       <td class="sag">{{ k.urun_sayisi }}</td>
-      <td class="islemler">
+      <td class="islemler">{% if rol('sahip') %}
         <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('kategori.duzenle', kategori_id=k.kategori_id) }}">Düzenle</a>
         {{ m.sil_butonu(url_for('kategori.sil', kategori_id=k.kategori_id), 'Bu kategori silinsin mi?') }}
-      </td>
+      {% endif %}</td>
     </tr>
   {% else %}
     <tr><td colspan="4" class="soluk">Henüz kategori yok.</td></tr>

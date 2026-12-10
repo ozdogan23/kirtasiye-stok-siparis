@@ -4,6 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from yetki import rol_gerekli
 
 bp = Blueprint("tedarikci", __name__, url_prefix="/tedarikciler")
 
@@ -16,6 +17,7 @@ def _tedarikci_getir(tedarikci_id):
 
 
 @bp.route("/")
+@rol_gerekli("sahip", "personel")
 def liste():
     tedarikciler = sorgu(
         """
@@ -33,6 +35,7 @@ def liste():
 
 
 @bp.route("/<int:tedarikci_id>")
+@rol_gerekli("sahip", "personel")
 def detay(tedarikci_id):
     tedarikci = _tedarikci_getir(tedarikci_id)
     alimlar = sorgu(
@@ -65,6 +68,7 @@ def _formu_oku():
 
 
 @bp.route("/ekle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def ekle():
     if request.method == "POST":
         veri, hatalar = _formu_oku()
@@ -90,6 +94,7 @@ def ekle():
 
 
 @bp.route("/<int:tedarikci_id>/duzenle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def duzenle(tedarikci_id):
     tedarikci = _tedarikci_getir(tedarikci_id)
     if request.method == "POST":
@@ -118,6 +123,7 @@ def duzenle(tedarikci_id):
 
 
 @bp.route("/<int:tedarikci_id>/sil", methods=["POST"])
+@rol_gerekli("sahip")
 def sil(tedarikci_id):
     tedarikci = _tedarikci_getir(tedarikci_id)
     try:

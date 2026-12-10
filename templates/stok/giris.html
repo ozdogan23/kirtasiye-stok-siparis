@@ -4,6 +4,7 @@
 <h1>Stok girişi</h1>
 <p class="soluk">Tedarikçiden gelen malı kaydedin. Ürünün stoğu otomatik artar.</p>
 <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Ürün *
     <select name="urun_id" required>
       <option value="">Seçin…</option>
@@ -29,15 +30,6 @@
       <input name="birim_maliyet" type="number" min="0" step="0.01" value="{{ form.birim_maliyet or '' }}" required>
     </label>
   </div>
-  <label>Kaydeden personel *
-    <select name="kullanici_id" required>
-      <option value="">Seçin…</option>
-      {% for p in personeller %}
-        <option value="{{ p.kullanici_id }}" {{ 'selected' if p.kullanici_id|string == form.kullanici_id|string }}>{{ p.ad_soyad }} ({{ p.rol }})</option>
-      {% endfor %}
-    </select>
-    <small class="soluk">Aşama 4'te giriş yapan kullanıcı otomatik seçilecek.</small>
-  </label>
   <label>Açıklama
     <input name="aciklama" value="{{ form.aciklama or '' }}" maxlength="250" placeholder="İrsaliye no vb.">
   </label>

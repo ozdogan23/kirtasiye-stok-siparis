@@ -1,5 +1,5 @@
 -- =====================================================================
---  00_SIFIRLA.sql  —  SUNUMDAN HEMEN ÖNCE BİR KEZ ÇALIŞTIR
+--  02_ORNEK_VERI_VE_SIFIRLA.sql  —  SUNUMDAN HEMEN ÖNCE BİR KEZ ÇALIŞTIR
 --  Kullanım: kirtasiye > Query Tool > dosyayı aç > hiçbir şey seçmeden F5
 --  Ne yapar: tabloların içini boşaltır, numaraları 1'e çeker,
 --            örnek veriyi baştan yükler. Tablolar ve kurallar silinmez.
@@ -9,15 +9,16 @@ TRUNCATE kategori, urun, tedarikci, kullanici, musteri,
          siparis, siparis_kalemi, stok_hareketi
 RESTART IDENTITY CASCADE;
 
--- Kullanıcılar (şifre hash'leri temsilidir; uygulamada Flask/werkzeug üretecek)
+-- Kullanıcılar: tüm demo hesapların şifresi  Demo1234
+-- Hash'ler werkzeug.security.generate_password_hash() ile üretildi (scrypt).
 INSERT INTO kullanici (ad_soyad, email, sifre_hash, rol) VALUES
- ('Mehmet Yılmaz', 'sahip@kirtasiye.test',   'pbkdf2:sha256:demo$hash1', 'sahip'),     -- 1
- ('Ayşe Demir',    'ayse@kirtasiye.test',    'pbkdf2:sha256:demo$hash2', 'personel'),  -- 2
- ('Can Kaya',      'can@kirtasiye.test',     'pbkdf2:sha256:demo$hash3', 'personel'),  -- 3
- ('Zeynep Arslan', 'zeynep@ornek.test',      'pbkdf2:sha256:demo$hash4', 'musteri'),   -- 4
- ('Ali Öztürk',    'ali@ornek.test',         'pbkdf2:sha256:demo$hash5', 'musteri'),   -- 5
- ('Elif Şahin',    'elif@ornek.test',        'pbkdf2:sha256:demo$hash6', 'musteri'),   -- 6
- ('Burak Çelik',   'burak@ornek.test',       'pbkdf2:sha256:demo$hash7', 'musteri');   -- 7
+ ('Mehmet Yılmaz', 'sahip@kirtasiye.test',   'scrypt:32768:8:1$MejTlhYPJIeaLykq$55d309596869ab208a3cc366b94caea356d197a6a8256fa0551d011b23f1f3c3f6d601a044bc270b8389536ab17ea7a74cbb4a7a1fbf9ff16347f1d45ee087ad', 'sahip'),     -- 1
+ ('Ayşe Demir',    'ayse@kirtasiye.test',    'scrypt:32768:8:1$eWggaiNTvYLCEkqb$0fdae6efbc02807a9e1f3e772ff48d263a282ad1dd0123b3eff505241c743d236e08a0914fd531f4bd3b41fa0c0a99b23be8a9200618f34eac83c24148e2a182', 'personel'),  -- 2
+ ('Can Kaya',      'can@kirtasiye.test',     'scrypt:32768:8:1$htr5yqaa1yMSZewp$8980b723b5fc97bca2b458d6a404fae89dd823c7cf61b3dc30947fa6539275688b60f84cf38c5298c3c1ac05c7b94e2245f5fd2f2d226a2015fd08abbf8a7b3b', 'personel'),  -- 3
+ ('Zeynep Arslan', 'zeynep@ornek.test',      'scrypt:32768:8:1$jH5t9FcBrZ0dJMpx$11531e66cffc14707d4767f6a27cf6b6360f48ad21a92f208d711319c000876f03291d22b83e7dd31eac9217b53bdf42045667e42951e01902ef240e65ff4133', 'musteri'),   -- 4
+ ('Ali Öztürk',    'ali@ornek.test',         'scrypt:32768:8:1$Rv5dhGLUEADzwu1h$c34705147840740e4718ed026e36bae8425e16082529b76d6ef5f587f8ae22937c28533169e10e1c461a9416c70a974ff6336d275165d8300c694859993d7b27', 'musteri'),   -- 5
+ ('Elif Şahin',    'elif@ornek.test',        'scrypt:32768:8:1$CeQ79gk2fgIuJkbB$cae5b45c6c6b9238363694652bb549848b1c6809a1bb83738173b91b4c393b364e1470f0514754d76289c9aef291e6aad820e17792196ae24f17456dcfb54ce3', 'musteri'),   -- 6
+ ('Burak Çelik',   'burak@ornek.test',       'scrypt:32768:8:1$WYCfHid3Rkvkxojm$12e6ff7a2bf1ac0cee0d8adf6903cc9b94f05fe276aaebc3c27c39c0a905e33a301a6e86268081212c92fe91848ca5ff1aa2b4bbc95d373230c03755f4fe17e2', 'musteri');   -- 7
 
 INSERT INTO musteri (musteri_id, telefon, adres, firma_adi) VALUES
  (4, '0532 000 00 01', 'Merkez Mah. 12. Sk. No:4', NULL),

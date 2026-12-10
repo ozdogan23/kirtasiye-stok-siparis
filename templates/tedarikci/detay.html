@@ -6,10 +6,10 @@
 <div class="bolum-baslik">
   <h1>{{ tedarikci.firma_adi }}
     {% if not tedarikci.aktif %}<span class="rozet durum-iptal">Pasif</span>{% endif %}</h1>
-  <div class="islemler">
+  <div class="islemler">{% if rol('sahip') %}
     <a class="btn btn-ikincil" href="{{ url_for('tedarikci.duzenle', tedarikci_id=tedarikci.tedarikci_id) }}">Düzenle</a>
     {{ m.sil_butonu(url_for('tedarikci.sil', tedarikci_id=tedarikci.tedarikci_id), 'Bu tedarikçi silinsin mi?') }}
-  </div>
+  {% endif %}</div>
 </div>
 
 <dl class="bilgi">

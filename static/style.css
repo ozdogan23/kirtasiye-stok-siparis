@@ -28,13 +28,13 @@ a:hover { text-decoration: underline; }
 
 /* Üst menü */
 .ust {
-  display: flex; align-items: center; gap: 2rem; flex-wrap: wrap;
-  padding: .75rem 2rem; background: var(--ana); color: #fff;
+  display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;
+  padding: .75rem 1.5rem; background: var(--ana); color: #fff;
 }
 .logo { color: #fff; font-weight: 700; font-size: 1.1rem; }
 .logo span { font-weight: 400; opacity: .75; }
-.ust nav { display: flex; gap: .25rem; flex-wrap: wrap; }
-.ust nav a { color: #dfe8f1; padding: .35rem .7rem; border-radius: 6px; }
+.ust nav { display: flex; gap: .15rem; flex-wrap: wrap; }
+.ust nav a { color: #dfe8f1; padding: .35rem .55rem; border-radius: 6px; font-size: .93rem; }
 .ust nav a:hover { background: var(--ana-koyu); text-decoration: none; }
 .ust nav a.aktif { background: #fff; color: var(--ana); }
 
@@ -147,3 +147,18 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fc0df; border-c
   main { padding: 1rem; }
 }
 .form > .btn { align-self: flex-start; }
+.miktar-sutunu { width: 8rem; }
+
+/* Oturum alanı ve giriş sayfası */
+.oturum { margin-left: auto; display: flex; align-items: center; gap: .75rem; color: #dfe8f1; }
+.oturum small { opacity: .7; margin-left: .25rem; }
+.giris-kutusu { max-width: 420px; margin: 2rem auto; background: var(--kart); border: 1px solid var(--cizgi); border-radius: 10px; padding: 1.5rem 2rem; }
+.giris-kutusu.genis { max-width: 620px; }
+.giris-kutusu .form { max-width: none; }
+.demo-hesaplar { margin-top: 1rem; font-size: .9rem; color: var(--soluk); }
+.demo-hesaplar ul { padding-left: 1.2rem; }
+.rol-sahip { background: #e6eef6; color: var(--ana); }
+.rol-personel { background: #e9f4ee; color: var(--yesil); }
+.rol-musteri { background: #ecebe7; color: var(--soluk); }
+.oturum { white-space: nowrap; }
+@media (max-width: 1400px) { .logo span { display: none; } }

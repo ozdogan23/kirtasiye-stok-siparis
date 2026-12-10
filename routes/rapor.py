@@ -3,11 +3,13 @@ Hepsi JOIN + GROUP BY + aggregate (SUM, COUNT, MAX) sorgularıdır."""
 from flask import Blueprint, render_template
 
 from db import sorgu
+from yetki import rol_gerekli
 
 bp = Blueprint("rapor", __name__, url_prefix="/raporlar")
 
 
 @bp.route("/")
+@rol_gerekli("sahip")
 def index():
     kritik = sorgu(
         """

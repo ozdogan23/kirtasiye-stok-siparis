@@ -3,6 +3,7 @@
 {% block content %}
 <h1>{{ baslik }}</h1>
 <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label>Kategori adı *
     <input name="ad" value="{{ kategori.ad or '' }}" required maxlength="60">
   </label>

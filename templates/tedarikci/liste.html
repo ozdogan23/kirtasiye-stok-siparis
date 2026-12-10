@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bolum-baslik">
   <h1>Tedarikçiler</h1>
-  <a class="btn" href="{{ url_for('tedarikci.ekle') }}">+ Yeni tedarikçi</a>
+  {% if rol('sahip') %}<a class="btn" href="{{ url_for('tedarikci.ekle') }}">+ Yeni tedarikçi</a>{% endif %}
 </div>
 
 <table>
@@ -22,10 +22,10 @@
       <td class="sag">{{ t.alim_sayisi }}</td>
       <td class="sag">{{ t.toplam_tutar|tl }}</td>
       <td>{{ t.son_alim|tarih(false) }}</td>
-      <td class="islemler">
+      <td class="islemler">{% if rol('sahip') %}
         <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('tedarikci.duzenle', tedarikci_id=t.tedarikci_id) }}">Düzenle</a>
         {{ m.sil_butonu(url_for('tedarikci.sil', tedarikci_id=t.tedarikci_id), 'Bu tedarikçi silinsin mi?') }}
-      </td>
+      {% endif %}</td>
     </tr>
   {% else %}
     <tr><td colspan="7" class="soluk">Henüz tedarikçi yok.</td></tr>

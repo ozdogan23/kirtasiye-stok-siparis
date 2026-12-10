@@ -5,11 +5,12 @@
 {%- endmacro %}
 
 {% macro stok(miktar, kritik, birim="") -%}
-  <span class="{{ 'stok-kritik' if miktar < kritik else '' }}">{{ miktar }} {{ birim }}</span>
+  <span class="{{ 'stok-kritik' if miktar < kritik and not rol('musteri') else '' }}">{{ miktar }} {{ birim }}</span>
 {%- endmacro %}
 
 {% macro sil_butonu(adres, soru) -%}
-  <form method="post" action="{{ adres }}" class="satir-ici" onsubmit="return confirm('{{ soru }}');">
+  <form method="post" action="{{ adres }}" class="satir-ici" data-onay="{{ soru }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     <button type="submit" class="btn btn-tehlike btn-kucuk">Sil</button>
   </form>
 {%- endmacro %}

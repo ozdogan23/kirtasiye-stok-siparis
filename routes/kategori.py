@@ -4,6 +4,7 @@ from flask import Blueprint, abort, flash, redirect, render_template, request, u
 
 from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from yetki import rol_gerekli
 
 bp = Blueprint("kategori", __name__, url_prefix="/kategoriler")
 
@@ -16,6 +17,7 @@ def _kategori_getir(kategori_id):
 
 
 @bp.route("/")
+@rol_gerekli("sahip", "personel")
 def liste():
     # LEFT JOIN + GROUP BY: hiç ürünü olmayan kategori de listede 0 ile görünür
     kategoriler = sorgu(
@@ -40,6 +42,7 @@ def _formu_oku():
 
 
 @bp.route("/ekle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def ekle():
     if request.method == "POST":
         veri, hatalar = _formu_oku()
@@ -58,6 +61,7 @@ def ekle():
 
 
 @bp.route("/<int:kategori_id>/duzenle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
 def duzenle(kategori_id):
     kategori = _kategori_getir(kategori_id)
     if request.method == "POST":
@@ -77,6 +81,7 @@ def duzenle(kategori_id):
 
 
 @bp.route("/<int:kategori_id>/sil", methods=["POST"])
+@rol_gerekli("sahip")
 def sil(kategori_id):
     kategori = _kategori_getir(kategori_id)
     try:

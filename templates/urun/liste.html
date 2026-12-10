@@ -4,7 +4,7 @@
 {% block content %}
 <div class="bolum-baslik">
   <h1>Ürünler</h1>
-  <a class="btn" href="{{ url_for('urun.ekle') }}">+ Yeni ürün</a>
+  {% if rol('sahip') %}<a class="btn" href="{{ url_for('urun.ekle') }}">+ Yeni ürün</a>{% endif %}
 </div>
 
 <form method="get" class="filtre">
@@ -22,7 +22,7 @@
 <table>
   <thead>
     <tr><th>Kod</th><th>Ürün</th><th>Kategori</th><th class="sag">Fiyat</th>
-        <th class="sag">Stok</th><th class="sag">Kritik</th><th></th></tr>
+        <th class="sag">Stok</th>{% if not rol('musteri') %}<th class="sag">Kritik</th>{% endif %}<th></th></tr>
   </thead>
   <tbody>
   {% for u in urunler %}
@@ -32,9 +32,13 @@
       <td>{{ u.kategori_adi }}</td>
       <td class="sag">{{ u.satis_fiyati|tl }}</td>
       <td class="sag">{{ m.stok(u.stok_miktari, u.kritik_seviye, u.birim) }}</td>
-      <td class="sag soluk">{{ u.kritik_seviye }}</td>
+      {% if not rol('musteri') %}<td class="sag soluk">{{ u.kritik_seviye }}</td>{% endif %}
       <td class="islemler">
-        <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('urun.duzenle', urun_id=u.urun_id) }}">Düzenle</a>
+        {% if rol('sahip') %}
+          <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('urun.duzenle', urun_id=u.urun_id) }}">Düzenle</a>
+        {% elif rol('musteri') and u.stok_miktari > 0 %}
+          <a class="btn btn-kucuk" href="{{ url_for('siparis.yeni', urun=u.urun_id) }}">Sipariş ver</a>
+        {% endif %}
       </td>
     </tr>
   {% else %}
@@ -42,5 +46,5 @@
   {% endfor %}
   </tbody>
 </table>
-<p class="soluk kucuk">Kırmızı stoklar kritik seviyenin altında.</p>
+{% if not rol('musteri') %}<p class="soluk kucuk">Kırmızı stoklar kritik seviyenin altında.</p>{% endif %}
 {% endblock %}

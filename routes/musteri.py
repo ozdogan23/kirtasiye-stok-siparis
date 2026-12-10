@@ -3,11 +3,13 @@ Müşteri kaydı Aşama 4'te “Kayıt ol” ekranıyla yapılacak (şifre hashl
 from flask import Blueprint, abort, render_template
 
 from db import sorgu
+from yetki import rol_gerekli
 
 bp = Blueprint("musteri", __name__, url_prefix="/musteriler")
 
 
 @bp.route("/")
+@rol_gerekli("sahip", "personel")
 def liste():
     # Harcama yalnızca onaylanan/teslim edilen siparişlerden hesaplanır
     musteriler = sorgu(
@@ -28,6 +30,7 @@ def liste():
 
 
 @bp.route("/<int:musteri_id>")
+@rol_gerekli("sahip", "personel")
 def detay(musteri_id):
     musteri = sorgu(
         """SELECT m.*, k.ad_soyad, k.email, k.kayit_tarihi

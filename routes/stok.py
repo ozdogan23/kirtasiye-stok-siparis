@@ -2,11 +2,11 @@
 from datetime import date
 
 import psycopg2
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 
 from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
-from routes.ortak import personel_listesi, personel_mi
+from yetki import rol_gerekli
 
 bp = Blueprint("stok", __name__, url_prefix="/stok")
 
@@ -15,11 +15,11 @@ def _form_secenekleri():
     return {
         "urunler": sorgu("SELECT urun_id, urun_kodu, ad, birim, stok_miktari FROM urun ORDER BY ad"),
         "tedarikciler": sorgu("SELECT tedarikci_id, firma_adi FROM tedarikci WHERE aktif ORDER BY firma_adi"),
-        "personeller": personel_listesi(),
     }
 
 
 @bp.route("/giris", methods=["GET", "POST"])
+@rol_gerekli("sahip", "personel")
 def giris():
     """Tedarikçiden mal geldi: stok_hareketi'ne 'giris' satırı yazılır.
     Ürünün stoğunu UYGULAMA değil, veritabanındaki trg_stok_guncelle trigger'ı artırır."""
@@ -29,11 +29,9 @@ def giris():
         tedarikci_id = d.tam_sayi("tedarikci_id", "Tedarikçi")
         miktar = d.tam_sayi("miktar", "Miktar", en_az=1)
         birim_maliyet = d.ondalik("birim_maliyet", "Birim maliyet", en_az=0)
-        kullanici_id = d.tam_sayi("kullanici_id", "Kaydeden personel")
         aciklama = d.metin("aciklama", "Açıklama", zorunlu=False, en_fazla=250)
         hatalar = d.hatalar
-        if kullanici_id and not personel_mi(kullanici_id):
-            hatalar.append("Stok girişini yalnızca personel veya işletme sahibi yapabilir.")
+        kullanici_id = g.kullanici["id"]  # kaydeden: giriş yapmış personel (formdan alınmaz)
 
         if not hatalar:
             try:
@@ -71,6 +69,7 @@ def _tarih(metin):
 
 
 @bp.route("/hareketler")
+@rol_gerekli("sahip", "personel")
 def hareketler():
     """Personel, tedarikçi / ürün / tip / tarih aralığına göre filtreleyerek alım geçmişini görür."""
     f = {

@@ -10,15 +10,33 @@
   <header class="ust">
     <a class="logo" href="{{ url_for('anasayfa') }}">Kırtasiye <span>Stok &amp; Sipariş</span></a>
     {% set aktif = request.blueprint %}
+    {% if g.kullanici %}
     <nav>
-      <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' }}">Siparişler</a>
-      <a href="{{ url_for('urun.liste') }}"      class="{{ 'aktif' if aktif == 'urun' }}">Ürünler</a>
-      <a href="{{ url_for('kategori.liste') }}"  class="{{ 'aktif' if aktif == 'kategori' }}">Kategoriler</a>
-      <a href="{{ url_for('tedarikci.liste') }}" class="{{ 'aktif' if aktif == 'tedarikci' }}">Tedarikçiler</a>
-      <a href="{{ url_for('stok.hareketler') }}" class="{{ 'aktif' if aktif == 'stok' }}">Stok hareketleri</a>
-      <a href="{{ url_for('musteri.liste') }}"   class="{{ 'aktif' if aktif == 'musteri' }}">Müşteriler</a>
-      <a href="{{ url_for('rapor.index') }}"     class="{{ 'aktif' if aktif == 'rapor' }}">Raporlar</a>
+      {% if rol('musteri') %}
+        <a href="{{ url_for('urun.liste') }}"      class="{{ 'aktif' if aktif == 'urun' }}">Ürünler</a>
+        <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' and request.endpoint != 'siparis.yeni' }}">Siparişlerim</a>
+        <a href="{{ url_for('siparis.yeni') }}"    class="{{ 'aktif' if request.endpoint == 'siparis.yeni' }}">Sipariş ver</a>
+      {% else %}
+        <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' }}">Siparişler</a>
+        <a href="{{ url_for('urun.liste') }}"      class="{{ 'aktif' if aktif == 'urun' }}">Ürünler</a>
+        <a href="{{ url_for('kategori.liste') }}"  class="{{ 'aktif' if aktif == 'kategori' }}">Kategoriler</a>
+        <a href="{{ url_for('tedarikci.liste') }}" class="{{ 'aktif' if aktif == 'tedarikci' }}">Tedarikçiler</a>
+        <a href="{{ url_for('stok.hareketler') }}" class="{{ 'aktif' if aktif == 'stok' }}">Stok</a>
+        <a href="{{ url_for('musteri.liste') }}"   class="{{ 'aktif' if aktif == 'musteri' }}">Müşteriler</a>
+        {% if rol('sahip') %}
+          <a href="{{ url_for('rapor.index') }}"     class="{{ 'aktif' if aktif == 'rapor' }}">Raporlar</a>
+          <a href="{{ url_for('kullanici.liste') }}" class="{{ 'aktif' if aktif == 'kullanici' }}">Kullanıcılar</a>
+        {% endif %}
+      {% endif %}
     </nav>
+    <div class="oturum">
+      <span>{{ g.kullanici.ad }} <small>{{ ROL_ETIKETLERI[g.kullanici.rol] }}</small></span>
+      <form method="post" action="{{ url_for('auth.cikis') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-ikincil btn-kucuk">Çıkış</button>
+      </form>
+    </div>
+    {% endif %}
   </header>
 
   <main>
@@ -33,5 +51,6 @@
 
   <footer>Web Programlama ve Veritabanı Sistemleri · Proje 5 · Pınar Özdoğan</footer>
   {% block script %}{% endblock %}
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

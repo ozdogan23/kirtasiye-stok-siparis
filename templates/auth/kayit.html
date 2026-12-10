@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block baslik %}Kayıt ol{% endblock %}
+{% block content %}
+<div class="giris-kutusu genis">
+  <h1>Müşteri kaydı</h1>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Ad soyad *
+      <input name="ad_soyad" value="{{ form.ad_soyad or '' }}" required maxlength="100" autocomplete="name">
+    </label>
+    <label>E-posta *
+      <input name="email" type="email" value="{{ form.email or '' }}" required maxlength="120" autocomplete="email">
+    </label>
+    <div class="yan-yana">
+      <label>Şifre * <small class="soluk">(en az 8 karakter)</small>
+        <input name="sifre" type="password" required minlength="8" autocomplete="new-password">
+      </label>
+      <label>Şifre tekrar *
+        <input name="sifre_tekrar" type="password" required minlength="8" autocomplete="new-password">
+      </label>
+    </div>
+    <div class="yan-yana">
+      <label>Telefon
+        <input name="telefon" type="tel" value="{{ form.telefon or '' }}" maxlength="20" autocomplete="tel">
+      </label>
+      <label>Firma adı <small class="soluk">(kurumsal müşteriyseniz)</small>
+        <input name="firma_adi" value="{{ form.firma_adi or '' }}" maxlength="120">
+      </label>
+    </div>
+    <label>Teslimat adresi *
+      <textarea name="adres" rows="2" required maxlength="250">{{ form.adres or '' }}</textarea>
+    </label>
+    <button type="submit" class="btn">Kayıt ol</button>
+  </form>
+  <p>Zaten hesabınız var mı? <a href="{{ url_for('auth.giris') }}">Giriş yapın</a></p>
+</div>
+{% endblock %}

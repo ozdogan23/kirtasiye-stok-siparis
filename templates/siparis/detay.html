@@ -17,16 +17,16 @@
 <div class="iki-sutun">
   <dl class="bilgi">
     <dt>Müşteri</dt><dd>
-      {% if rol('musteri') %}{{ siparis.musteri_adi }}
-      {% else %}<a href="{{ url_for('musteri.detay', musteri_id=siparis.musteri_id) }}">{{ siparis.musteri_adi }}</a>{% endif %}
-      {% if siparis.firma_adi %}<span class="soluk">· {{ siparis.firma_adi }}</span>{% endif %}</dd>
-    <dt>Telefon</dt><dd>{{ siparis.telefon or '-' }}</dd>
-    <dt>Adres</dt><dd>{{ siparis.adres }}</dd>
+      {% if rol('musteri') %}{{ siparis.musteri.kullanici.ad_soyad }}
+      {% else %}<a href="{{ url_for('musteri.detay', musteri_id=siparis.musteri_id) }}">{{ siparis.musteri.kullanici.ad_soyad }}</a>{% endif %}
+      {% if siparis.musteri.firma_adi %}<span class="soluk">· {{ siparis.musteri.firma_adi }}</span>{% endif %}</dd>
+    <dt>Telefon</dt><dd>{{ siparis.musteri.telefon or '-' }}</dd>
+    <dt>Adres</dt><dd>{{ siparis.musteri.adres }}</dd>
   </dl>
   <dl class="bilgi">
     <dt>Sipariş tarihi</dt><dd>{{ siparis.siparis_tarihi|tarih }}</dd>
     <dt>İşlem tarihi</dt><dd>{{ siparis.islem_tarihi|tarih }}</dd>
-    <dt>İşleyen personel</dt><dd>{{ siparis.personel_adi or '-' }}</dd>
+    <dt>İşleyen personel</dt><dd>{{ siparis.isleyen_personel.ad_soyad if siparis.isleyen_personel else '-' }}</dd>
   </dl>
 </div>
 
@@ -38,14 +38,14 @@
   <tbody>
   {% for k in kalemler %}
     <tr>
-      <td><a href="{{ url_for('urun.detay', urun_id=k.urun_id) }}">{{ k.ad }}</a> <span class="kod">{{ k.urun_kodu }}</span></td>
-      <td class="sag">{{ k.miktar }} {{ k.birim }}</td>
+      <td><a href="{{ url_for('urun.detay', urun_id=k.urun_id) }}">{{ k.urun.ad }}</a> <span class="kod">{{ k.urun.urun_kodu }}</span></td>
+      <td class="sag">{{ k.miktar }} {{ k.urun.birim }}</td>
       <td class="sag">{{ k.birim_fiyat|tl }}
-        {% if k.birim_fiyat != k.guncel_fiyat %}<br><small class="soluk">bugün {{ k.guncel_fiyat|tl }}</small>{% endif %}</td>
+        {% if k.birim_fiyat != k.urun.satis_fiyati %}<br><small class="soluk">bugün {{ k.urun.satis_fiyati|tl }}</small>{% endif %}</td>
       <td class="sag">{{ k.tutar|tl }}</td>
       {% if stok_goster %}
-        <td class="sag {{ 'stok-kritik' if k.stok_miktari < k.miktar }}">{{ k.stok_miktari }}
-          {% if k.stok_miktari < k.miktar %} (yetersiz){% endif %}</td>
+        <td class="sag {{ 'stok-kritik' if k.urun.stok_miktari < k.miktar }}">{{ k.urun.stok_miktari }}
+          {% if k.urun.stok_miktari < k.miktar %} (yetersiz){% endif %}</td>
       {% endif %}
     </tr>
   {% endfor %}

@@ -34,9 +34,9 @@ def oturum_ac(kullanici):
     önceden yerleştirdiği oturum) taşınmasın diye önce her şey silinir."""
     session.clear()
     session.permanent = True
-    session["kullanici_id"] = kullanici["kullanici_id"]
-    session["ad_soyad"] = kullanici["ad_soyad"]
-    session["rol"] = kullanici["rol"]
+    session["kullanici_id"] = kullanici.kullanici_id
+    session["ad_soyad"] = kullanici.ad_soyad
+    session["rol"] = kullanici.rol
 
 
 def rol(*roller):

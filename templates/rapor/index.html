@@ -13,7 +13,7 @@
       <tr>
         <td class="kod">{{ u.urun_kodu }}</td>
         <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
-        <td>{{ u.kategori }}</td>
+        <td>{{ u.kategori.ad }}</td>
         <td class="sag stok-kritik">{{ u.stok_miktari }} {{ u.birim }}</td>
         <td class="sag">{{ u.kritik_seviye }}</td>
         <td class="islemler"><a class="btn btn-kucuk" href="{{ url_for('stok.giris', urun=u.urun_id) }}">Stok girişi</a></td>

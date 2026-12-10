@@ -5,12 +5,14 @@ Web Programlama ve Veritabanı Sistemleri · Proje 5 · Pınar Özdoğan (230304
 Bir kırtasiyenin tedarikçi alımlarını ve müşteri siparişlerini stok üzerinden yöneten web uygulaması.
 Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomatik reddedilir.
 
-**Teknolojiler:** Flask · PostgreSQL · psycopg2 (parametreli sorgular) · Jinja2 · werkzeug.security · Chart.js
+**Teknolojiler:** Flask · PostgreSQL · SQLAlchemy ORM (Flask-SQLAlchemy) · Jinja2 · werkzeug.security · Chart.js · pytest · Postman
 
 ## Kurulum (Windows)
 
-1. PostgreSQL'de `kirtasiye` veritabanı kurulu olmalı. Kurulu değilse pgAdmin'de sırayla
-   `veritabani/01_sema.sql` ve `veritabani/02_ornek_veri_ve_sifirla.sql` dosyalarını çalıştırın.
+1. PostgreSQL'de `kirtasiye` veritabanı kurulu olmalı. pgAdmin'de sırayla çalıştırın:
+   - `veritabani/01_sema.sql` (tablolar, trigger'lar, `siparis_onayla()` fonksiyonu) — veritabanı zaten kuruluysa atlayın
+   - `veritabani/02_ornek_veri_ve_sifirla.sql` (örnek veri, gerçek şifre hash'leriyle)
+   - `veritabani/03_indexler.sql` (index'ler)
 2. Proje klasöründe bir terminal açıp sanal ortam kurun:
    ```
    python -m venv venv
@@ -25,9 +27,6 @@ Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomati
    ```
 5. Tarayıcıda `http://127.0.0.1:5000` adresini açın.
 
-> **Önemli:** Eski örnek veride şifre hash'leri temsiliydi. Giriş yapabilmek için
-> `veritabani/02_ornek_veri_ve_sifirla.sql` dosyasını pgAdmin'de bir kez çalıştırın.
-
 ### Demo hesaplar (hepsinin şifresi `Demo1234`)
 
 | Rol | E-posta |
@@ -39,13 +38,14 @@ Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomati
 ## Klasör yapısı
 
 ```
-app.py              Uygulama, ayarlar, güvenlik başlıkları, ana sayfa, hata sayfaları
-db.py               Veritabanı bağlantısı, sorgu yardımcıları, hata mesajları
+app.py              Uygulama: ayarlar, güvenlik başlıkları, ana sayfa, hata sayfaları
+models.py           SQLAlchemy ORM modelleri (8 tablo, ilişkiler, index'ler)
+servisler.py        Sipariş iş mantığı (web ve API ortak kullanır)
+hatalar.py          Veritabanı hatalarını Türkçe mesaja ve HTTP koduna çevirme
 dogrulama.py        Sunucu tarafı form doğrulama
 yetki.py            Oturum, rol kontrolü (dekoratörler), CSRF koruması
-routes/             Her varlığın route'ları (Blueprint)
+routes/             Sayfa grupları (Blueprint)
   auth.py           Kayıt ol, giriş, çıkış
-  kullanici.py      Kullanıcı yönetimi (işletme sahibi)
   kategori.py       Kategori CRUD
   urun.py           Ürün CRUD + stok hareketleri
   tedarikci.py      Tedarikçi CRUD + alım geçmişi
@@ -53,47 +53,52 @@ routes/             Her varlığın route'ları (Blueprint)
   siparis.py        Sipariş oluşturma, onay, iptal, teslim
   musteri.py        Müşteri listesi ve sipariş geçmişi
   rapor.py          Kritik stok, aylık giriş-çıkış, tedarikçi, en çok satanlar
+  kullanici.py      Kullanıcı yönetimi (işletme sahibi)
+  api.py            REST API (/api/...)
 templates/          Jinja2 şablonları (base.html'den miras alır)
 static/             CSS, app.js ve Chart.js
-veritabani/         Şema ve örnek veri SQL dosyaları
+veritabani/         Şema, örnek veri ve index SQL dosyaları
+tests/              Otomatik testler (pytest)
+postman/            Postman koleksiyonu
 ```
 
-## Aşama 3 kapsamı
-
-| Rubrik maddesi | Uygulamadaki karşılığı |
-|---|---|
-| Ana varlıklar için CRUD | Kategori, ürün, tedarikçi: listele / detay / ekle / düzenle / sil. Sipariş: oluştur / listele / detay / durum değiştir / sil |
-| Parametreli sorgular | Tüm SQL'ler `%s` yer tutucusu ile; kullanıcı girdisi SQL metnine eklenmez |
-| Route / form düzeni | Blueprint'ler, GET ile form gösterme, POST ile kaydetme, kaydettikten sonra yönlendirme |
-| Hata yönetimi | UNIQUE / FOREIGN KEY / CHECK / trigger hataları Türkçe mesaja çevrilir; 404 ve 500 sayfaları |
-| Kod organizasyonu | Veritabanı, doğrulama ve route'lar ayrı dosyalarda |
-
-### İş kuralları nerede?
+## İş kuralları nerede?
 
 - **Stok senkronizasyonu:** `stok_hareketi` tablosuna yazılan her satır, `trg_stok_guncelle`
   trigger'ı ile ürün stoğunu günceller. Uygulama stok sayısını hiçbir zaman doğrudan değiştirmez.
-- **Sipariş onayı:** `siparis_onayla()` veritabanı fonksiyonu çağrılır. Stok yeterliyse stok düşer;
-  bir kalem bile yetmezse sipariş reddedilir ve hiçbir stok düşmez.
+- **Sipariş onayı:** `siparis_onayla()` veritabanı fonksiyonu çağrılır. Fonksiyon ürün satırlarını
+  kilitler (`FOR UPDATE`), stok yeterliyse stok düşer; bir kalem bile yetmezse sipariş reddedilir
+  ve hiçbir stok düşmez.
 - **Durum makinesi:** `trg_durum_gecisi` trigger'ı geçersiz geçişleri engeller (ör. iptal → onaylandı).
-- **Sipariş anındaki fiyat:** Yeni siparişte birim fiyat formdan değil, ürünün o anki fiyatından alınır.
-- **Transaction:** Yeni sipariş ve kalemleri tek transaction'da kaydedilir; biri başarısız olursa hiçbiri kaydedilmez.
+- **Sipariş anındaki fiyat:** Yeni siparişte birim fiyat istemciden değil, ürünün o anki fiyatından alınır.
 
-## Aşama 4 kapsamı
+Kurallar veritabanında olduğu için web arayüzü, REST API veya pgAdmin, hangi yoldan gelinirse gelinsin geçerlidir.
 
-| Rubrik maddesi | Uygulamadaki karşılığı |
+---
+
+## Aşama 3 — Backend prototipi ve CRUD
+
+| Rubrik maddesi | Karşılığı |
+|---|---|
+| Ana varlıklar için CRUD | Kategori, ürün, tedarikçi: listele / detay / ekle / düzenle / sil. Sipariş: oluştur / listele / detay / durum değiştir / sil |
+| Güvenli entegrasyon | Aşama 3'te tüm SQL'ler `%s` ile parametreliydi; Aşama 5'te ORM aynı korumayı sağlar |
+| Route / form düzeni, hata yönetimi | Blueprint'ler; GET form gösterir, POST kaydeder ve yönlendirir. UNIQUE / FK / CHECK / trigger hataları Türkçe mesaja çevrilir; 400, 403, 404, 500 sayfaları |
+| Kod organizasyonu | Modeller, iş mantığı, doğrulama, yetki ve route'lar ayrı dosyalarda |
+
+## Aşama 4 — Kullanıcı yönetimi ve güvenlik
+
+| Rubrik maddesi | Karşılığı |
 |---|---|
 | Register / login / logout / session | `/kayit` müşteri hesabı açar (kullanici + musteri tek transaction'da). `/giris` oturum açar, `/cikis` oturumu siler. Oturum 8 saat geçerli |
 | Rol bazlı yetkilendirme | `@rol_gerekli("sahip")` gibi dekoratörler; yetkisiz sayfa 403 döner. Müşteri yalnızca kendi siparişlerini görür, başkasınınkini açmaya çalışırsa 404 alır |
 | Şifre hashleme | `werkzeug.security.generate_password_hash` (scrypt + rastgele salt), girişte `check_password_hash` |
-| SQL Injection | Tüm sorgular parametreli (`%s`) |
-| XSS | Jinja2 otomatik escape; `|safe` hiç kullanılmadı; Content-Security-Policy başlığı yalnızca kendi script dosyalarımıza izin verir |
+| SQL Injection | ORM sorguları değerleri her zaman parametre olarak gönderir; kullanıcı metni SQL'e eklenmez |
+| XSS | Jinja2 otomatik escape; `|safe` hiç kullanılmadı; Content-Security-Policy yalnızca kendi script dosyalarımıza izin verir |
 | Ek önlemler | CSRF token (her formda), HttpOnly + SameSite çerez, açık yönlendirme koruması, girişte hangi bilginin yanlış olduğu söylenmez |
-
-### Kim ne yapabilir?
 
 | İşlem | Sahip | Personel | Müşteri |
 |---|:-:|:-:|:-:|
-| Ürünleri görme | ✓ | ✓ | ✓ (maliyet ve kritik seviye gizli) |
+| Ürünleri görme | ✓ | ✓ | ✓ (kritik seviye ve hareketler gizli) |
 | Ürün / kategori / tedarikçi ekleme, düzenleme, silme | ✓ | | |
 | Stok girişi, stok hareketleri, tedarikçi alım geçmişi | ✓ | ✓ | |
 | Sipariş verme | ✓ (müşteri adına) | ✓ (müşteri adına) | ✓ (kendi adına) |
@@ -101,7 +106,43 @@ veritabani/         Şema ve örnek veri SQL dosyaları
 | Siparişi iptal etme | ✓ | ✓ | yalnız kendi bekleyen siparişi |
 | Raporlar, kullanıcı yönetimi | ✓ | | |
 
-## Sonraki aşamalar
+## Aşama 5 — REST API ve ORM
 
-- **Aşama 5:** SQLAlchemy ORM'e geçiş, REST API (`/api/urunler`, `/api/siparisler`), Postman testleri
-- **Aşama 6:** HTTPS ile yayına alma
+| Rubrik maddesi | Karşılığı |
+|---|---|
+| REST API, doğru metod ve durum kodu | `routes/api.py`: GET / POST / PUT / PATCH / DELETE; 200, 201 (+ `Location`), 204, 400, 401, 403, 404, 405, 409, 422 |
+| Ham SQL'den ORM'e geçiş | `models.py` 8 tabloyu ve ilişkilerini tanımlar; bütün route'lar `select()`, `db.session.add()`, `db.get_or_404()` kullanır. Ham SQL kalmadı |
+| Transaction ve index | Transaction: sipariş + kalemleri ve kayıt (kullanici + musteri) tek commit, hata olursa rollback (`servisler.py`, `models.kaydet()`); `siparis_onayla()` satır kilidi kullanır. Index: `models.py` `__table_args__` ve `veritabani/03_indexler.sql` |
+| Postman / otomatik test | `tests/` içinde 44 pytest testi; `postman/` içinde 27 istekli koleksiyon |
+
+### API uç noktaları
+
+| Metod | Adres | Kim | Açıklama |
+|---|---|---|---|
+| POST | `/api/giris` | herkes | `{"email", "sifre"}` → oturum açar |
+| POST | `/api/cikis` | herkes | 204 |
+| GET | `/api/ben` | giriş yapmış | oturumdaki kullanıcı |
+| GET | `/api/kategoriler` | giriş yapmış | kategori listesi |
+| GET | `/api/urunler?q=&kategori=` | giriş yapmış | ürün listesi (arama, filtre) |
+| GET | `/api/urunler/<id>` | giriş yapmış | ürün detayı |
+| POST | `/api/urunler` | sahip | ürün ekler → 201 |
+| PUT | `/api/urunler/<id>` | sahip | ürünü günceller |
+| DELETE | `/api/urunler/<id>` | sahip | 204, geçmişi varsa 409 |
+| GET | `/api/siparisler?durum=` | giriş yapmış | müşteri yalnız kendi siparişlerini görür |
+| GET | `/api/siparisler/<id>` | giriş yapmış | sipariş + kalemler |
+| POST | `/api/siparisler` | giriş yapmış | `{"kalemler": [{"urun_id", "miktar"}], "musteri_id"}` → 201 |
+| POST | `/api/siparisler/<id>/onayla` | sahip, personel | onaylar veya stok yetmezse reddeder |
+| PATCH | `/api/siparisler/<id>` | giriş yapmış | `{"durum": "iptal"}` / `{"durum": "teslim_edildi"}` |
+| GET | `/api/raporlar/kritik-stok` | sahip | kritik seviyenin altındaki ürünler |
+| GET | `/api/raporlar/aylik-stok` | sahip | aylık giriş-çıkış toplamları |
+
+### Testleri çalıştırma
+
+**Otomatik testler (pytest):** Testler `kirtasiye_test` adında ayrı bir veritabanı kurar, asıl veriye dokunmaz.
+```
+python -m pytest -v
+```
+
+**Postman:** Postman'de *Import* ile `postman/kirtasiye_api.postman_collection.json` dosyasını açın.
+Uygulama çalışırken koleksiyonu *Run* ile sırayla çalıştırın. Başlamadan önce
+`02_ornek_veri_ve_sifirla.sql` ile veriyi sıfırlayın.

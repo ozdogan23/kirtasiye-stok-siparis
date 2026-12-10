@@ -6,14 +6,14 @@
   <thead><tr><th>Ad soyad</th><th>Firma</th><th>E-posta</th><th>Telefon</th>
              <th class="sag">Sipariş</th><th class="sag">Harcama</th></tr></thead>
   <tbody>
-  {% for mu in musteriler %}
+  {% for mu, k, siparis_sayisi, harcama in musteriler %}
     <tr>
-      <td><a href="{{ url_for('musteri.detay', musteri_id=mu.musteri_id) }}">{{ mu.ad_soyad }}</a></td>
+      <td><a href="{{ url_for('musteri.detay', musteri_id=mu.musteri_id) }}">{{ k.ad_soyad }}</a></td>
       <td>{{ mu.firma_adi or '' }}</td>
-      <td>{{ mu.email }}</td>
+      <td>{{ k.email }}</td>
       <td>{{ mu.telefon or '' }}</td>
-      <td class="sag">{{ mu.siparis_sayisi }}</td>
-      <td class="sag">{{ mu.harcama|tl }}</td>
+      <td class="sag">{{ siparis_sayisi }}</td>
+      <td class="sag">{{ harcama|tl }}</td>
     </tr>
   {% else %}
     <tr><td colspan="6" class="soluk">Henüz müşteri yok.</td></tr>

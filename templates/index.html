@@ -32,7 +32,7 @@
       {% for s in bekleyenler %}
         <tr>
           <td><a href="{{ url_for('siparis.detay', siparis_id=s.siparis_id) }}">#{{ s.siparis_id }}</a></td>
-          <td>{{ s.musteri }}</td>
+          <td>{{ s.musteri.kullanici.ad_soyad }}</td>
           <td>{{ s.siparis_tarihi|tarih }}</td>
           <td class="sag">{{ s.toplam|tl }}</td>
         </tr>

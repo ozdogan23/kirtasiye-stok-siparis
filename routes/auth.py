@@ -1,14 +1,15 @@
-"""Kayıt ol, giriş, çıkış (Aşama 4).
+"""Kayıt ol, giriş, çıkış.
 Şifreler düz metin olarak ASLA saklanmaz: werkzeug ile hashlenir (scrypt + rastgele salt)."""
 import re
 
-import psycopg2
-import psycopg2.extras
 from flask import Blueprint, flash, g, redirect, render_template, request, session, url_for
+from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from db import get_db, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from hatalar import hata_mesaji
+from models import Kullanici, Musteri, db, kaydet
 from yetki import guvenli_yonlendirme, oturum_ac
 
 bp = Blueprint("auth", __name__)
@@ -21,25 +22,31 @@ def _rol_ana_sayfasi(rol):
     return url_for("siparis.liste") if rol == "musteri" else url_for("anasayfa")
 
 
+def kimlik_dogrula(email, sifre):
+    """E-posta ve şifre doğruysa Kullanici nesnesini, değilse None döndürür.
+    Web girişi ve API girişi aynı fonksiyonu kullanır."""
+    kullanici = db.session.scalar(
+        select(Kullanici).where(func.lower(Kullanici.email) == (email or "").strip().lower()))
+    if kullanici is None or not check_password_hash(kullanici.sifre_hash, sifre or ""):
+        return None
+    return kullanici
+
+
 @bp.route("/giris", methods=["GET", "POST"])
 def giris():
     if g.kullanici:
         return redirect(_rol_ana_sayfasi(g.kullanici["rol"]))
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
-        sifre = request.form.get("sifre") or ""
-        kullanici = sorgu(
-            "SELECT kullanici_id, ad_soyad, sifre_hash, rol FROM kullanici WHERE LOWER(email) = %s",
-            (email,), tek=True,
-        )
+        kullanici = kimlik_dogrula(email, request.form.get("sifre"))
         # Hangi bilginin yanlış olduğu söylenmez (e-posta var mı yok mu belli olmasın)
-        if kullanici is None or not check_password_hash(kullanici["sifre_hash"], sifre):
+        if kullanici is None:
             flash("E-posta veya şifre hatalı.", "hata")
             return render_template("auth/giris.html", email=email), 401
         oturum_ac(kullanici)
-        flash(f"Hoş geldiniz, {kullanici['ad_soyad']}.", "basari")
+        flash(f"Hoş geldiniz, {kullanici.ad_soyad}.", "basari")
         sonra = guvenli_yonlendirme(request.args.get("sonra"))
-        return redirect(sonra or _rol_ana_sayfasi(kullanici["rol"]))
+        return redirect(sonra or _rol_ana_sayfasi(kullanici.rol))
     return render_template("auth/giris.html", email="")
 
 
@@ -65,27 +72,17 @@ def kayit():
             hatalar.append("Şifreler aynı değil.")
 
         if not hatalar:
-            db = get_db()
             try:
-                # TRANSACTION: kullanici + musteri satırı birlikte oluşur ya da hiçbiri
-                with db.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                    cur.execute(
-                        """INSERT INTO kullanici (ad_soyad, email, sifre_hash, rol)
-                           VALUES (%s, %s, %s, 'musteri')
-                           RETURNING kullanici_id, ad_soyad, rol""",
-                        (ad_soyad, email, generate_password_hash(sifre)),
-                    )
-                    yeni = cur.fetchone()
-                    cur.execute(
-                        "INSERT INTO musteri (musteri_id, telefon, adres, firma_adi) VALUES (%s, %s, %s, %s)",
-                        (yeni["kullanici_id"], telefon, adres, firma),
-                    )
-                db.commit()
+                # TRANSACTION: kullanici + musteri satırı tek commit'te oluşur ya da hiçbiri
+                yeni = Kullanici(ad_soyad=ad_soyad, email=email, rol="musteri",
+                                 sifre_hash=generate_password_hash(sifre))
+                yeni.musteri = Musteri(telefon=telefon, adres=adres, firma_adi=firma)
+                db.session.add(yeni)
+                kaydet()
                 oturum_ac(yeni)
                 flash("Hesabınız oluşturuldu. Artık sipariş verebilirsiniz.", "basari")
                 return redirect(url_for("siparis.yeni"))
-            except psycopg2.Error as e:
-                db.rollback()
+            except DBAPIError as e:
                 hatalar.append(hata_mesaji(e))
         for h in hatalar:
             flash(h, "hata")

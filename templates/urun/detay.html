@@ -19,7 +19,7 @@
 </div>
 
 <dl class="bilgi">
-  <dt>Kategori</dt><dd>{{ urun.kategori_adi }}</dd>
+  <dt>Kategori</dt><dd>{{ urun.kategori.ad }}</dd>
   <dt>Satış fiyatı</dt><dd>{{ urun.satis_fiyati|tl }} / {{ urun.birim }}</dd>
   <dt>Stok</dt><dd>{{ m.stok(urun.stok_miktari, urun.kritik_seviye, urun.birim) }}
     {% if urun.stok_miktari < urun.kritik_seviye and not rol('musteri') %}<span class="rozet durum-reddedildi">Kritik</span>{% endif %}</dd>
@@ -38,9 +38,9 @@
       <td>{{ h.hareket_tarihi|tarih }}</td>
       <td>{% if h.hareket_tipi == 'giris' %}<span class="rozet durum-onaylandi">Giriş</span>{% else %}<span class="rozet durum-iptal">Çıkış</span>{% endif %}</td>
       <td class="sag">{{ '+' if h.hareket_tipi == 'giris' else '−' }}{{ h.miktar }}</td>
-      <td>{% if h.siparis_id %}<a href="{{ url_for('siparis.detay', siparis_id=h.siparis_id) }}">Sipariş #{{ h.siparis_id }}</a>{% else %}{{ h.firma_adi }}{% endif %}</td>
+      <td>{% if h.siparis_id %}<a href="{{ url_for('siparis.detay', siparis_id=h.siparis_id) }}">Sipariş #{{ h.siparis_id }}</a>{% else %}{{ h.tedarikci.firma_adi }}{% endif %}</td>
       <td class="sag">{{ h.birim_maliyet|tl if h.birim_maliyet is not none else '' }}</td>
-      <td class="soluk">{{ h.kaydeden or '' }}</td>
+      <td class="soluk">{{ h.kaydeden.ad_soyad if h.kaydeden else '' }}</td>
     </tr>
   {% else %}
     <tr><td colspan="6" class="soluk">Henüz hareket yok.</td></tr>

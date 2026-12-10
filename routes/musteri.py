@@ -1,8 +1,9 @@
-"""Müşteri listesi ve müşteri detayı (siparişleri).
-Müşteri kaydı Aşama 4'te “Kayıt ol” ekranıyla yapılacak (şifre hashleme ile)."""
-from flask import Blueprint, abort, render_template
+"""Müşteri listesi ve müşteri detayı (siparişleri) — SQLAlchemy ORM."""
+from flask import Blueprint, render_template
+from sqlalchemy import func, select
+from sqlalchemy.orm import selectinload
 
-from db import sorgu
+from models import Kullanici, Musteri, Siparis, SiparisKalemi, db
 from yetki import rol_gerekli
 
 bp = Blueprint("musteri", __name__, url_prefix="/musteriler")
@@ -11,45 +12,30 @@ bp = Blueprint("musteri", __name__, url_prefix="/musteriler")
 @bp.route("/")
 @rol_gerekli("sahip", "personel")
 def liste():
-    # Harcama yalnızca onaylanan/teslim edilen siparişlerden hesaplanır
-    musteriler = sorgu(
-        """
-        SELECT m.musteri_id, k.ad_soyad, k.email, m.telefon, m.firma_adi,
-               COUNT(DISTINCT s.siparis_id) AS siparis_sayisi,
-               COALESCE(SUM(sk.miktar * sk.birim_fiyat)
-                        FILTER (WHERE s.durum IN ('onaylandi', 'teslim_edildi')), 0) AS harcama
-          FROM musteri m
-          JOIN kullanici k            ON k.kullanici_id = m.musteri_id
-          LEFT JOIN siparis s         ON s.musteri_id = m.musteri_id
-          LEFT JOIN siparis_kalemi sk ON sk.siparis_id = s.siparis_id
-         GROUP BY m.musteri_id, k.ad_soyad, k.email, m.telefon, m.firma_adi
-         ORDER BY harcama DESC
-        """
+    sk = SiparisKalemi
+    # Harcama yalnızca onaylanan/teslim edilen siparişlerden hesaplanır (SUM ... FILTER)
+    harcama = func.coalesce(
+        func.sum(sk.miktar * sk.birim_fiyat).filter(Siparis.durum.in_(["onaylandi", "teslim_edildi"])), 0)
+    sorgu = (
+        select(Musteri, Kullanici,
+               func.count(func.distinct(Siparis.siparis_id)).label("siparis_sayisi"),
+               harcama.label("harcama"))
+        .join(Kullanici, Kullanici.kullanici_id == Musteri.musteri_id)
+        .outerjoin(Siparis, Siparis.musteri_id == Musteri.musteri_id)
+        .outerjoin(sk, sk.siparis_id == Siparis.siparis_id)
+        .group_by(Musteri.musteri_id, Kullanici.kullanici_id)
+        .order_by(harcama.desc())
     )
-    return render_template("musteri/liste.html", musteriler=musteriler)
+    return render_template("musteri/liste.html", musteriler=db.session.execute(sorgu).all())
 
 
 @bp.route("/<int:musteri_id>")
 @rol_gerekli("sahip", "personel")
 def detay(musteri_id):
-    musteri = sorgu(
-        """SELECT m.*, k.ad_soyad, k.email, k.kayit_tarihi
-             FROM musteri m JOIN kullanici k ON k.kullanici_id = m.musteri_id
-            WHERE m.musteri_id = %s""",
-        (musteri_id,), tek=True,
-    )
-    if musteri is None:
-        abort(404)
-    siparisler = sorgu(
-        """
-        SELECT s.siparis_id, s.siparis_tarihi, s.durum,
-               COALESCE(SUM(sk.miktar * sk.birim_fiyat), 0) AS toplam
-          FROM siparis s
-          LEFT JOIN siparis_kalemi sk ON sk.siparis_id = s.siparis_id
-         WHERE s.musteri_id = %s
-         GROUP BY s.siparis_id
-         ORDER BY s.siparis_tarihi DESC
-        """,
-        (musteri_id,),
-    )
+    musteri = db.get_or_404(Musteri, musteri_id)
+    siparisler = db.session.scalars(
+        select(Siparis).where(Siparis.musteri_id == musteri_id)
+        .options(selectinload(Siparis.kalemler))
+        .order_by(Siparis.siparis_tarihi.desc())
+    ).all()
     return render_template("musteri/detay.html", musteri=musteri, siparisler=siparisler)

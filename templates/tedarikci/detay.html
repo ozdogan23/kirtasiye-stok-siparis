@@ -28,11 +28,11 @@
   {% for a in alimlar %}
     <tr>
       <td>{{ a.hareket_tarihi|tarih }}</td>
-      <td><a href="{{ url_for('urun.detay', urun_id=a.urun_id) }}">{{ a.urun_adi }}</a></td>
-      <td class="sag">{{ a.miktar }} {{ a.birim }}</td>
+      <td><a href="{{ url_for('urun.detay', urun_id=a.urun_id) }}">{{ a.urun.ad }}</a></td>
+      <td class="sag">{{ a.miktar }} {{ a.urun.birim }}</td>
       <td class="sag">{{ a.birim_maliyet|tl }}</td>
       <td class="sag">{{ a.tutar|tl }}</td>
-      <td class="soluk">{{ a.kaydeden or '' }}</td>
+      <td class="soluk">{{ a.kaydeden.ad_soyad if a.kaydeden else '' }}</td>
     </tr>
   {% else %}
     <tr><td colspan="6" class="soluk">Bu firmadan henüz alım yapılmadı.</td></tr>

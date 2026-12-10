@@ -12,7 +12,7 @@
       <option value="">Seçin…</option>
       {% for mu in musteriler %}
         <option value="{{ mu.musteri_id }}" {{ 'selected' if mu.musteri_id|string == secili_musteri }}>
-          {{ mu.ad_soyad }}{% if mu.firma_adi %} · {{ mu.firma_adi }}{% endif %}</option>
+          {{ mu.kullanici.ad_soyad }}{% if mu.firma_adi %} · {{ mu.firma_adi }}{% endif %}</option>
       {% endfor %}
     </select>
     <small class="soluk">Telefonla gelen siparişi müşteri adına girebilirsiniz.</small>

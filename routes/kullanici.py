@@ -1,12 +1,14 @@
 """Kullanıcı yönetimi (yalnızca işletme sahibi): kullanıcıları listeler, personel hesabı açar."""
 import re
 
-import psycopg2
-from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy import case, func, select
+from sqlalchemy.exc import DBAPIError
 from werkzeug.security import generate_password_hash
 
-from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from hatalar import hata_mesaji
+from models import Kullanici, Siparis, db, kaydet
 from yetki import rol_gerekli
 
 bp = Blueprint("kullanici", __name__, url_prefix="/kullanicilar")
@@ -15,16 +17,13 @@ bp = Blueprint("kullanici", __name__, url_prefix="/kullanicilar")
 @bp.route("/")
 @rol_gerekli("sahip")
 def liste():
-    kullanicilar = sorgu(
-        """
-        SELECT k.kullanici_id, k.ad_soyad, k.email, k.rol, k.kayit_tarihi,
-               COUNT(s.siparis_id) AS islenen_siparis
-          FROM kullanici k
-          LEFT JOIN siparis s ON s.isleyen_personel_id = k.kullanici_id
-         GROUP BY k.kullanici_id
-         ORDER BY CASE k.rol WHEN 'sahip' THEN 1 WHEN 'personel' THEN 2 ELSE 3 END, k.ad_soyad
-        """
-    )
+    rol_sirasi = case({"sahip": 1, "personel": 2}, value=Kullanici.rol, else_=3)
+    kullanicilar = db.session.execute(
+        select(Kullanici, func.count(Siparis.siparis_id).label("islenen_siparis"))
+        .outerjoin(Siparis, Siparis.isleyen_personel_id == Kullanici.kullanici_id)
+        .group_by(Kullanici.kullanici_id)
+        .order_by(rol_sirasi, Kullanici.ad_soyad)
+    ).all()
     return render_template("kullanici/liste.html", kullanicilar=kullanicilar)
 
 
@@ -46,13 +45,12 @@ def personel_ekle():
             hatalar.append("Rol personel veya sahip olmalı.")
         if not hatalar:
             try:
-                calistir(
-                    "INSERT INTO kullanici (ad_soyad, email, sifre_hash, rol) VALUES (%s, %s, %s, %s)",
-                    (ad_soyad, email, generate_password_hash(sifre), yeni_rol),
-                )
+                db.session.add(Kullanici(ad_soyad=ad_soyad, email=email, rol=yeni_rol,
+                                         sifre_hash=generate_password_hash(sifre)))
+                kaydet()
                 flash(f"{ad_soyad} için {yeni_rol} hesabı açıldı.", "basari")
                 return redirect(url_for("kullanici.liste"))
-            except psycopg2.Error as e:
+            except DBAPIError as e:
                 hatalar.append(hata_mesaji(e))
         for h in hatalar:
             flash(h, "hata")

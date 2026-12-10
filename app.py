@@ -7,10 +7,13 @@ import os
 from datetime import timedelta
 
 from dotenv import load_dotenv
-from flask import Flask, g, redirect, render_template, url_for
+from flask import Flask, g, jsonify, redirect, render_template, request, url_for
+from sqlalchemy import URL, func, select
+from sqlalchemy.orm import joinedload
+from werkzeug.exceptions import HTTPException
 
-import db
-from db import sorgu
+from models import Siparis, Tedarikci, Urun, db
+from routes.api import bp as api_bp
 from routes.auth import bp as auth_bp
 from routes.kategori import bp as kategori_bp
 from routes.kullanici import bp as kullanici_bp
@@ -25,15 +28,28 @@ from yetki import csrf_kontrol, csrf_token, giris_gerekli, kullaniciyi_yukle, ro
 load_dotenv()  # .env dosyasındaki ayarları okur
 
 app = Flask(__name__)
-# Bağlantı bilgileri koda yazılmaz, .env dosyasından okunur (şifre GitHub'a gitmez)
-app.config["DATABASE_URL"] = os.environ.get("DATABASE_URL")  # yayına alırken kullanılır
-app.config["DB"] = {
-    "host": os.environ.get("DB_HOST", "localhost"),
-    "port": os.environ.get("DB_PORT", "5432"),
-    "dbname": os.environ.get("DB_NAME", "kirtasiye"),
-    "user": os.environ.get("DB_USER", "postgres"),
-    "password": os.environ.get("DB_PASSWORD", ""),
-}
+
+
+def veritabani_adresi():
+    """Bağlantı bilgileri koda yazılmaz, ortam değişkenlerinden (.env) okunur.
+    Yayındaki sunucu tek bir DATABASE_URL verir; yerelde DB_HOST, DB_NAME... kullanılır."""
+    url = os.environ.get("DATABASE_URL")
+    if url:
+        # Bazı servisler "postgres://" verir; SQLAlchemy "postgresql://" bekler
+        return url.replace("postgres://", "postgresql://", 1)
+    return URL.create(
+        "postgresql+psycopg2",
+        username=os.environ.get("DB_USER", "postgres"),
+        password=os.environ.get("DB_PASSWORD", ""),
+        host=os.environ.get("DB_HOST", "localhost"),
+        port=int(os.environ.get("DB_PORT", "5432")),
+        database=os.environ.get("DB_NAME", "kirtasiye"),
+    )
+
+
+app.config["SQLALCHEMY_DATABASE_URI"] = veritabani_adresi()
+app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True,
+                                           "connect_args": {"client_encoding": "utf8"}}
 app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "gelistirme-icin-gecici-anahtar")
 
 # Oturum çerezi güvenliği
@@ -43,11 +59,11 @@ app.config.update(
     PERMANENT_SESSION_LIFETIME=timedelta(hours=8),
 )
 
-# Her istek bitince veritabanı bağlantısını kapat
-app.teardown_appcontext(db.close_db)
+# SQLAlchemy'yi uygulamaya bağla (her istek sonunda oturum otomatik kapanır)
+db.init_app(app)
 
 # Sayfa grupları (Blueprint): her varlığın route'ları kendi dosyasında
-for bp in (auth_bp, kategori_bp, urun_bp, tedarikci_bp, stok_bp, siparis_bp, musteri_bp,
+for bp in (api_bp, auth_bp, kategori_bp, urun_bp, tedarikci_bp, stok_bp, siparis_bp, musteri_bp,
            rapor_bp, kullanici_bp):
     app.register_blueprint(bp)
 
@@ -112,63 +128,51 @@ app.jinja_env.globals.update(DURUM_ETIKETLERI=DURUM_ETIKETLERI, ROL_ETIKETLERI=R
 def anasayfa():
     if g.kullanici["rol"] == "musteri":
         return redirect(url_for("siparis.liste"))
-    ozet = sorgu(
-        """
-        SELECT (SELECT COUNT(*) FROM urun)                                   AS urun_sayisi,
-               (SELECT COUNT(*) FROM urun WHERE stok_miktari < kritik_seviye) AS kritik_sayisi,
-               (SELECT COUNT(*) FROM siparis WHERE durum = 'beklemede')       AS bekleyen_sayisi,
-               (SELECT COUNT(*) FROM tedarikci WHERE aktif)                   AS tedarikci_sayisi
-        """,
-        tek=True,
-    )
-    kritikler = sorgu(
-        """
-        SELECT u.urun_id, u.ad, u.stok_miktari, u.kritik_seviye, u.birim
-          FROM urun u
-         WHERE u.stok_miktari < u.kritik_seviye
-         ORDER BY u.stok_miktari
-        """
-    )
-    bekleyenler = sorgu(
-        """
-        SELECT s.siparis_id, k.ad_soyad AS musteri, s.siparis_tarihi,
-               SUM(sk.miktar * sk.birim_fiyat) AS toplam
-          FROM siparis s
-          JOIN kullanici k            ON k.kullanici_id = s.musteri_id
-          LEFT JOIN siparis_kalemi sk ON sk.siparis_id = s.siparis_id
-         WHERE s.durum = 'beklemede'
-         GROUP BY s.siparis_id, k.ad_soyad, s.siparis_tarihi
-         ORDER BY s.siparis_tarihi
-        """
-    )
+    ozet = {
+        "urun_sayisi": db.session.scalar(select(func.count()).select_from(Urun)),
+        "kritik_sayisi": db.session.scalar(
+            select(func.count()).select_from(Urun).where(Urun.stok_miktari < Urun.kritik_seviye)),
+        "bekleyen_sayisi": db.session.scalar(
+            select(func.count()).select_from(Siparis).where(Siparis.durum == "beklemede")),
+        "tedarikci_sayisi": db.session.scalar(
+            select(func.count()).select_from(Tedarikci).where(Tedarikci.aktif)),
+    }
+    kritikler = db.session.scalars(
+        select(Urun).where(Urun.stok_miktari < Urun.kritik_seviye).order_by(Urun.stok_miktari)).all()
+    bekleyenler = db.session.scalars(
+        select(Siparis).where(Siparis.durum == "beklemede").order_by(Siparis.siparis_tarihi)
+        .options(joinedload(Siparis.musteri))).all()
     return render_template("index.html", ozet=ozet, kritikler=kritikler, bekleyenler=bekleyenler)
 
 
 # ---------------------------------------------------------------------------
-# Hata sayfaları
+# Hata sayfaları: web için HTML sayfası, /api/ adresleri için JSON
 # ---------------------------------------------------------------------------
-@app.errorhandler(400)
-def gecersiz_istek(e):
-    return render_template("hata/hata.html", kod=400,
-                           mesaj=getattr(e, "description", None) or "Geçersiz istek."), 400
+HATA_MESAJLARI = {
+    400: "Geçersiz istek.",
+    403: "Bu sayfayı görmeye yetkiniz yok.",
+    404: "Aradığınız sayfa ya da kayıt bulunamadı.",
+    405: "Bu adres bu HTTP metodunu desteklemiyor.",
+    500: "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+}
 
 
-@app.errorhandler(403)
-def yasak(e):
-    return render_template("hata/hata.html", kod=403,
-                           mesaj="Bu sayfayı görmeye yetkiniz yok."), 403
-
-
-@app.errorhandler(404)
-def bulunamadi(e):
-    return render_template("hata/hata.html", kod=404,
-                           mesaj="Aradığınız sayfa ya da kayıt bulunamadı."), 404
+@app.errorhandler(HTTPException)
+def http_hatasi(e):
+    mesaj = HATA_MESAJLARI.get(e.code, e.description)
+    if e.code == 400 and e.description and "Form" in e.description:
+        mesaj = e.description  # CSRF açıklaması
+    if request.path.startswith("/api/"):
+        return jsonify({"hata": "Kayıt bulunamadı." if e.code == 404 else mesaj}), e.code
+    return render_template("hata/hata.html", kod=e.code, mesaj=mesaj), e.code
 
 
 @app.errorhandler(500)
 def sunucu_hatasi(e):
-    return render_template("hata/hata.html", kod=500,
-                           mesaj="Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin."), 500
+    db.session.rollback()
+    if request.path.startswith("/api/"):
+        return jsonify({"hata": HATA_MESAJLARI[500]}), 500
+    return render_template("hata/hata.html", kod=500, mesaj=HATA_MESAJLARI[500]), 500
 
 
 if __name__ == "__main__":

@@ -1,11 +1,14 @@
-"""Stok girişi (tedarikçiden mal kabulü) ve filtrelenebilir stok hareketleri."""
-from datetime import date
+"""Stok girişi (tedarikçiden mal kabulü) ve filtrelenebilir stok hareketleri (SQLAlchemy ORM)."""
+from datetime import date, timedelta
 
-import psycopg2
 from flask import Blueprint, flash, g, redirect, render_template, request, url_for
+from sqlalchemy import select
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import joinedload
 
-from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from hatalar import hata_mesaji
+from models import StokHareketi, Tedarikci, Urun, db, kaydet
 from yetki import rol_gerekli
 
 bp = Blueprint("stok", __name__, url_prefix="/stok")
@@ -13,8 +16,9 @@ bp = Blueprint("stok", __name__, url_prefix="/stok")
 
 def _form_secenekleri():
     return {
-        "urunler": sorgu("SELECT urun_id, urun_kodu, ad, birim, stok_miktari FROM urun ORDER BY ad"),
-        "tedarikciler": sorgu("SELECT tedarikci_id, firma_adi FROM tedarikci WHERE aktif ORDER BY firma_adi"),
+        "urunler": db.session.scalars(select(Urun).order_by(Urun.ad)).all(),
+        "tedarikciler": db.session.scalars(
+            select(Tedarikci).where(Tedarikci.aktif).order_by(Tedarikci.firma_adi)).all(),
     }
 
 
@@ -25,34 +29,29 @@ def giris():
     Ürünün stoğunu UYGULAMA değil, veritabanındaki trg_stok_guncelle trigger'ı artırır."""
     if request.method == "POST":
         d = Dogrulayici(request.form)
-        urun_id = d.tam_sayi("urun_id", "Ürün")
-        tedarikci_id = d.tam_sayi("tedarikci_id", "Tedarikçi")
-        miktar = d.tam_sayi("miktar", "Miktar", en_az=1)
-        birim_maliyet = d.ondalik("birim_maliyet", "Birim maliyet", en_az=0)
-        aciklama = d.metin("aciklama", "Açıklama", zorunlu=False, en_fazla=250)
+        hareket = StokHareketi(
+            hareket_tipi="giris",
+            urun_id=d.tam_sayi("urun_id", "Ürün"),
+            tedarikci_id=d.tam_sayi("tedarikci_id", "Tedarikçi"),
+            miktar=d.tam_sayi("miktar", "Miktar", en_az=1),
+            birim_maliyet=d.ondalik("birim_maliyet", "Birim maliyet", en_az=0),
+            aciklama=d.metin("aciklama", "Açıklama", zorunlu=False, en_fazla=250),
+            kullanici_id=g.kullanici["id"],  # kaydeden: giriş yapmış personel (formdan alınmaz)
+        )
         hatalar = d.hatalar
-        kullanici_id = g.kullanici["id"]  # kaydeden: giriş yapmış personel (formdan alınmaz)
-
         if not hatalar:
             try:
-                calistir(
-                    """
-                    INSERT INTO stok_hareketi
-                           (urun_id, hareket_tipi, miktar, birim_maliyet, tedarikci_id, kullanici_id, aciklama)
-                    VALUES (%s, 'giris', %s, %s, %s, %s, %s)
-                    """,
-                    (urun_id, miktar, birim_maliyet, tedarikci_id, kullanici_id, aciklama),
-                )
-                urun = sorgu("SELECT ad, stok_miktari, birim FROM urun WHERE urun_id = %s",
-                             (urun_id,), tek=True)
-                flash(f"Stok girişi kaydedildi: {urun['ad']} yeni stok {urun['stok_miktari']} {urun['birim']}.",
+                db.session.add(hareket)
+                kaydet()
+                urun = db.session.get(Urun, hareket.urun_id)  # trigger'ın güncellediği stok
+                flash(f"Stok girişi kaydedildi: {urun.ad} yeni stok {urun.stok_miktari} {urun.birim}.",
                       "basari")
-                return redirect(url_for("urun.detay", urun_id=urun_id))
-            except psycopg2.Error as e:
+                return redirect(url_for("urun.detay", urun_id=urun.urun_id))
+            except DBAPIError as e:
                 hatalar.append(hata_mesaji(e))
         for h in hatalar:
             flash(h, "hata")
-        return render_template("stok/giris.html", form=request.form, **_form_secenekleri())
+        return render_template("stok/giris.html", form=request.form, **_form_secenekleri()), 400
 
     # GET: ürün sayfasından gelindiyse o ürün seçili gelsin (?urun=7)
     return render_template("stok/giris.html", form={"urun_id": request.args.get("urun", "")},
@@ -79,42 +78,24 @@ def hareketler():
         "baslangic": request.args.get("baslangic", ""),
         "bitis": request.args.get("bitis", ""),
     }
-    kosullar, params = [], []
+    h = StokHareketi
+    sorgu = select(h).options(joinedload(h.urun), joinedload(h.tedarikci), joinedload(h.kaydeden))
     if f["tedarikci"]:
-        kosullar.append("h.tedarikci_id = %s")
-        params.append(f["tedarikci"])
+        sorgu = sorgu.where(h.tedarikci_id == f["tedarikci"])
     if f["urun"]:
-        kosullar.append("h.urun_id = %s")
-        params.append(f["urun"])
+        sorgu = sorgu.where(h.urun_id == f["urun"])
     if f["tip"] in ("giris", "cikis"):
-        kosullar.append("h.hareket_tipi = %s")
-        params.append(f["tip"])
+        sorgu = sorgu.where(h.hareket_tipi == f["tip"])
     baslangic, bitis = _tarih(f["baslangic"]), _tarih(f["bitis"])
     if baslangic:
-        kosullar.append("h.hareket_tarihi >= %s")
-        params.append(baslangic)
+        sorgu = sorgu.where(h.hareket_tarihi >= baslangic)
     if bitis:
-        kosullar.append("h.hareket_tarihi < %s::date + 1")  # bitiş günü de dahil
-        params.append(bitis)
-    where = ("WHERE " + " AND ".join(kosullar)) if kosullar else ""
+        sorgu = sorgu.where(h.hareket_tarihi < bitis + timedelta(days=1))  # bitiş günü de dahil
 
-    satirlar = sorgu(
-        f"""
-        SELECT h.hareket_id, h.hareket_tarihi, h.hareket_tipi, h.miktar, h.birim_maliyet,
-               h.siparis_id, u.urun_id, u.ad AS urun_adi, u.birim,
-               t.tedarikci_id, t.firma_adi, k.ad_soyad AS kaydeden
-          FROM stok_hareketi h
-          JOIN urun u           ON u.urun_id = h.urun_id
-          LEFT JOIN tedarikci t ON t.tedarikci_id = h.tedarikci_id
-          LEFT JOIN kullanici k ON k.kullanici_id = h.kullanici_id
-          {where}
-         ORDER BY h.hareket_tarihi DESC, h.hareket_id DESC
-        """,
-        params,
-    )
-    toplam_maliyet = sum((s["miktar"] * s["birim_maliyet"]) for s in satirlar if s["birim_maliyet"] is not None)
+    satirlar = db.session.scalars(sorgu.order_by(h.hareket_tarihi.desc(), h.hareket_id.desc())).all()
+    toplam_maliyet = sum(s.tutar for s in satirlar if s.tutar is not None)
     return render_template(
         "stok/hareketler.html", satirlar=satirlar, f=f, toplam_maliyet=toplam_maliyet,
-        tedarikciler=sorgu("SELECT tedarikci_id, firma_adi FROM tedarikci ORDER BY firma_adi"),
-        urunler=sorgu("SELECT urun_id, ad FROM urun ORDER BY ad"),
+        tedarikciler=db.session.scalars(select(Tedarikci).order_by(Tedarikci.firma_adi)).all(),
+        urunler=db.session.scalars(select(Urun).order_by(Urun.ad)).all(),
     )

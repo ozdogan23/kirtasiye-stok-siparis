@@ -29,7 +29,7 @@
     <tr>
       <td class="kod">{{ u.urun_kodu }}</td>
       <td><a href="{{ url_for('urun.detay', urun_id=u.urun_id) }}">{{ u.ad }}</a></td>
-      <td>{{ u.kategori_adi }}</td>
+      <td>{{ u.kategori.ad }}</td>
       <td class="sag">{{ u.satis_fiyati|tl }}</td>
       <td class="sag">{{ m.stok(u.stok_miktari, u.kritik_seviye, u.birim) }}</td>
       {% if not rol('musteri') %}<td class="sag soluk">{{ u.kritik_seviye }}</td>{% endif %}

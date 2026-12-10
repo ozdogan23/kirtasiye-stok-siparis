@@ -8,13 +8,13 @@
 <table>
   <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th>Kayıt tarihi</th><th class="sag">İşlediği sipariş</th></tr></thead>
   <tbody>
-  {% for k in kullanicilar %}
+  {% for k, islenen_siparis in kullanicilar %}
     <tr>
       <td>{% if k.rol == 'musteri' %}<a href="{{ url_for('musteri.detay', musteri_id=k.kullanici_id) }}">{{ k.ad_soyad }}</a>{% else %}{{ k.ad_soyad }}{% endif %}</td>
       <td>{{ k.email }}</td>
       <td><span class="rozet rol-{{ k.rol }}">{{ ROL_ETIKETLERI[k.rol] }}</span></td>
       <td>{{ k.kayit_tarihi|tarih(false) }}</td>
-      <td class="sag">{{ k.islenen_siparis if k.rol != 'musteri' else '' }}</td>
+      <td class="sag">{{ islenen_siparis if k.rol != 'musteri' else '' }}</td>
     </tr>
   {% endfor %}
   </tbody>

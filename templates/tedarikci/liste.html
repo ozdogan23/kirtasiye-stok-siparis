@@ -13,15 +13,15 @@
         <th class="sag">Toplam tutar</th><th>Son alım</th><th></th></tr>
   </thead>
   <tbody>
-  {% for t in tedarikciler %}
+  {% for t, alim_sayisi, toplam_tutar, son_alim in tedarikciler %}
     <tr class="{{ '' if t.aktif else 'pasif' }}">
       <td><a href="{{ url_for('tedarikci.detay', tedarikci_id=t.tedarikci_id) }}">{{ t.firma_adi }}</a>
         {% if not t.aktif %}<span class="rozet durum-iptal">Pasif</span>{% endif %}</td>
       <td>{{ t.yetkili_kisi or '' }}</td>
       <td>{{ t.telefon or '' }}</td>
-      <td class="sag">{{ t.alim_sayisi }}</td>
-      <td class="sag">{{ t.toplam_tutar|tl }}</td>
-      <td>{{ t.son_alim|tarih(false) }}</td>
+      <td class="sag">{{ alim_sayisi }}</td>
+      <td class="sag">{{ toplam_tutar|tl }}</td>
+      <td>{{ son_alim|tarih(false) }}</td>
       <td class="islemler">{% if rol('sahip') %}
         <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('tedarikci.duzenle', tedarikci_id=t.tedarikci_id) }}">Düzenle</a>
         {{ m.sil_butonu(url_for('tedarikci.sil', tedarikci_id=t.tedarikci_id), 'Bu tedarikçi silinsin mi?') }}

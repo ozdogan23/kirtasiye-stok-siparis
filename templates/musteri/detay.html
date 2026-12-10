@@ -1,15 +1,15 @@
 {% extends "base.html" %}
 {% import "_makrolar.html" as m %}
-{% block baslik %}{{ musteri.ad_soyad }}{% endblock %}
+{% block baslik %}{{ musteri.kullanici.ad_soyad }}{% endblock %}
 {% block content %}
 <p class="geri"><a href="{{ url_for('musteri.liste') }}">← Müşteriler</a></p>
-<h1>{{ musteri.ad_soyad }}</h1>
+<h1>{{ musteri.kullanici.ad_soyad }}</h1>
 <dl class="bilgi">
   <dt>Firma</dt><dd>{{ musteri.firma_adi or '-' }}</dd>
-  <dt>E-posta</dt><dd>{{ musteri.email }}</dd>
+  <dt>E-posta</dt><dd>{{ musteri.kullanici.email }}</dd>
   <dt>Telefon</dt><dd>{{ musteri.telefon or '-' }}</dd>
   <dt>Adres</dt><dd>{{ musteri.adres }}</dd>
-  <dt>Kayıt tarihi</dt><dd>{{ musteri.kayit_tarihi|tarih(false) }}</dd>
+  <dt>Kayıt tarihi</dt><dd>{{ musteri.kullanici.kayit_tarihi|tarih(false) }}</dd>
 </dl>
 
 <h2>Siparişleri</h2>

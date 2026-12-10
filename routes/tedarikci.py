@@ -1,55 +1,45 @@
-"""Tedarikçi CRUD: listele, detay (alım geçmişi), ekle, düzenle, sil."""
-import psycopg2
-from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
+"""Tedarikçi CRUD: listele, detay (alım geçmişi), ekle, düzenle, sil (SQLAlchemy ORM)."""
+from flask import Blueprint, flash, redirect, render_template, request, url_for
+from sqlalchemy import func, select
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm import joinedload
 
-from db import calistir, hata_mesaji, sorgu
 from dogrulama import Dogrulayici
+from hatalar import hata_mesaji
+from models import StokHareketi, Tedarikci, db, kaydet
 from yetki import rol_gerekli
 
 bp = Blueprint("tedarikci", __name__, url_prefix="/tedarikciler")
 
 
-def _tedarikci_getir(tedarikci_id):
-    t = sorgu("SELECT * FROM tedarikci WHERE tedarikci_id = %s", (tedarikci_id,), tek=True)
-    if t is None:
-        abort(404)
-    return t
-
-
 @bp.route("/")
 @rol_gerekli("sahip", "personel")
 def liste():
-    tedarikciler = sorgu(
-        """
-        SELECT t.tedarikci_id, t.firma_adi, t.yetkili_kisi, t.telefon, t.email, t.aktif,
-               COUNT(h.hareket_id)                           AS alim_sayisi,
-               COALESCE(SUM(h.miktar * h.birim_maliyet), 0)  AS toplam_tutar,
-               MAX(h.hareket_tarihi)                         AS son_alim
-          FROM tedarikci t
-          LEFT JOIN stok_hareketi h ON h.tedarikci_id = t.tedarikci_id
-         GROUP BY t.tedarikci_id
-         ORDER BY t.aktif DESC, t.firma_adi
-        """
+    h = StokHareketi
+    sorgu = (
+        select(
+            Tedarikci,
+            func.count(h.hareket_id).label("alim_sayisi"),
+            func.coalesce(func.sum(h.miktar * h.birim_maliyet), 0).label("toplam_tutar"),
+            func.max(h.hareket_tarihi).label("son_alim"),
+        )
+        .outerjoin(h, h.tedarikci_id == Tedarikci.tedarikci_id)
+        .group_by(Tedarikci.tedarikci_id)
+        .order_by(Tedarikci.aktif.desc(), Tedarikci.firma_adi)
     )
-    return render_template("tedarikci/liste.html", tedarikciler=tedarikciler)
+    return render_template("tedarikci/liste.html", tedarikciler=db.session.execute(sorgu).all())
 
 
 @bp.route("/<int:tedarikci_id>")
 @rol_gerekli("sahip", "personel")
 def detay(tedarikci_id):
-    tedarikci = _tedarikci_getir(tedarikci_id)
-    alimlar = sorgu(
-        """
-        SELECT h.hareket_tarihi, u.urun_id, u.ad AS urun_adi, u.birim, h.miktar, h.birim_maliyet,
-               h.miktar * h.birim_maliyet AS tutar, k.ad_soyad AS kaydeden
-          FROM stok_hareketi h
-          JOIN urun u           ON u.urun_id = h.urun_id
-          LEFT JOIN kullanici k ON k.kullanici_id = h.kullanici_id
-         WHERE h.tedarikci_id = %s
-         ORDER BY h.hareket_tarihi DESC
-        """,
-        (tedarikci_id,),
-    )
+    tedarikci = db.get_or_404(Tedarikci, tedarikci_id)
+    alimlar = db.session.scalars(
+        select(StokHareketi)
+        .where(StokHareketi.tedarikci_id == tedarikci_id)
+        .options(joinedload(StokHareketi.urun), joinedload(StokHareketi.kaydeden))
+        .order_by(StokHareketi.hareket_tarihi.desc())
+    ).all()
     return render_template("tedarikci/detay.html", tedarikci=tedarikci, alimlar=alimlar)
 
 
@@ -74,50 +64,38 @@ def ekle():
         veri, hatalar = _formu_oku()
         if not hatalar:
             try:
-                calistir(
-                    """
-                    INSERT INTO tedarikci (firma_adi, yetkili_kisi, telefon, email, aktif)
-                    VALUES (%s, %s, %s, %s, %s)
-                    """,
-                    (veri["firma_adi"], veri["yetkili_kisi"], veri["telefon"], veri["email"],
-                     veri["aktif"]),
-                )
+                db.session.add(Tedarikci(**veri))
+                kaydet()
                 flash(f"“{veri['firma_adi']}” eklendi.", "basari")
                 return redirect(url_for("tedarikci.liste"))
-            except psycopg2.Error as e:
+            except DBAPIError as e:
                 hatalar.append(hata_mesaji(e))
         for h in hatalar:
             flash(h, "hata")
         return render_template("tedarikci/form.html", tedarikci={**request.form, "aktif": veri["aktif"]},
-                               baslik="Yeni tedarikçi")
+                               baslik="Yeni tedarikçi"), 400
     return render_template("tedarikci/form.html", tedarikci={"aktif": True}, baslik="Yeni tedarikçi")
 
 
 @bp.route("/<int:tedarikci_id>/duzenle", methods=["GET", "POST"])
 @rol_gerekli("sahip")
 def duzenle(tedarikci_id):
-    tedarikci = _tedarikci_getir(tedarikci_id)
+    tedarikci = db.get_or_404(Tedarikci, tedarikci_id)
     if request.method == "POST":
         veri, hatalar = _formu_oku()
         if not hatalar:
             try:
-                calistir(
-                    """
-                    UPDATE tedarikci
-                       SET firma_adi = %s, yetkili_kisi = %s, telefon = %s, email = %s, aktif = %s
-                     WHERE tedarikci_id = %s
-                    """,
-                    (veri["firma_adi"], veri["yetkili_kisi"], veri["telefon"], veri["email"],
-                     veri["aktif"], tedarikci_id),
-                )
+                for alan, deger in veri.items():
+                    setattr(tedarikci, alan, deger)
+                kaydet()
                 flash("Tedarikçi güncellendi.", "basari")
                 return redirect(url_for("tedarikci.detay", tedarikci_id=tedarikci_id))
-            except psycopg2.Error as e:
+            except DBAPIError as e:
                 hatalar.append(hata_mesaji(e))
         for h in hatalar:
             flash(h, "hata")
         return render_template("tedarikci/form.html", tedarikci={**request.form, "aktif": veri["aktif"]},
-                               baslik="Tedarikçiyi düzenle", tedarikci_id=tedarikci_id)
+                               baslik="Tedarikçiyi düzenle", tedarikci_id=tedarikci_id), 400
     return render_template("tedarikci/form.html", tedarikci=tedarikci,
                            baslik="Tedarikçiyi düzenle", tedarikci_id=tedarikci_id)
 
@@ -125,12 +103,14 @@ def duzenle(tedarikci_id):
 @bp.route("/<int:tedarikci_id>/sil", methods=["POST"])
 @rol_gerekli("sahip")
 def sil(tedarikci_id):
-    tedarikci = _tedarikci_getir(tedarikci_id)
+    tedarikci = db.get_or_404(Tedarikci, tedarikci_id)
+    ad = tedarikci.firma_adi
     try:
-        calistir("DELETE FROM tedarikci WHERE tedarikci_id = %s", (tedarikci_id,))
-        flash(f"“{tedarikci['firma_adi']}” silindi.", "basari")
+        db.session.delete(tedarikci)
+        kaydet()
+        flash(f"“{ad}” silindi.", "basari")
         return redirect(url_for("tedarikci.liste"))
-    except psycopg2.Error as e:
+    except DBAPIError as e:
         # Alım geçmişi olan tedarikçi silinemez; bunun yerine "pasif" yapılır
         flash(hata_mesaji(e, silme=True)
               + " Bu firmadan alım yapılmış. Silmek yerine düzenleyip “pasif” yapabilirsiniz.", "hata")

@@ -7,7 +7,7 @@ Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomati
 
 **Teknolojiler:** Flask · PostgreSQL · SQLAlchemy ORM (Flask-SQLAlchemy) · Jinja2 · werkzeug.security · Chart.js · pytest · Postman · gunicorn · Render
 
-**Canlı adres:** https://BURAYA-RENDER-ADRESINIZ.onrender.com
+**Canlı adres:** https://kirtasiye.onrender.com
 
 ## Kurulum (Windows)
 

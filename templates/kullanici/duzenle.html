@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% import "_makrolar.html" as m %}
+{% block baslik %}Kullanıcıyı düzenle{% endblock %}
+{% block content %}
+<p class="geri"><a href="{{ url_for('kullanici.liste') }}">← Kullanıcılar</a></p>
+<div class="bolum-baslik">
+  <h1>{{ kullanici.ad_soyad }} <span class="rozet rol-{{ kullanici.rol }}">{{ ROL_ETIKETLERI[kullanici.rol] }}</span></h1>
+  {% if not kendisi %}
+    {{ m.sil_butonu(url_for('kullanici.sil', kullanici_id=kullanici.kullanici_id), 'Bu kullanıcı silinsin mi?') }}
+  {% endif %}
+</div>
+<form method="post" class="form">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Ad soyad *
+    <input name="ad_soyad" value="{{ form.ad_soyad or '' }}" required maxlength="100">
+  </label>
+  <label>E-posta *
+    <input name="email" type="email" value="{{ form.email or '' }}" required maxlength="120">
+  </label>
+  {% if kullanici.rol != 'musteri' and not kendisi %}
+  <label>Rol
+    <select name="rol">
+      <option value="personel" {{ 'selected' if form.rol == 'personel' }}>Personel</option>
+      <option value="sahip" {{ 'selected' if form.rol == 'sahip' }}>İşletme sahibi</option>
+    </select>
+  </label>
+  {% else %}
+  <p class="soluk kucuk">{{ 'Kendi rolünüzü değiştiremezsiniz.' if kendisi else 'Müşterinin rolü değiştirilemez.' }}</p>
+  {% endif %}
+  <label>Yeni şifre <small class="soluk">(boş bırakırsanız şifre değişmez)</small>
+    <input name="yeni_sifre" type="password" minlength="8" autocomplete="new-password">
+  </label>
+  <div class="form-butonlar">
+    <button type="submit" class="btn">Kaydet</button>
+    <a class="btn btn-ikincil" href="{{ url_for('kullanici.liste') }}">Vazgeç</a>
+  </div>
+</form>
+{% endblock %}

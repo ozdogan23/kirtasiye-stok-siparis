@@ -24,12 +24,12 @@ from sqlalchemy.exc import DBAPIError
 from hatalar import hata_mesaji, http_kodu
 from models import Kategori, Siparis, Urun, db, kaydet
 from routes.auth import kimlik_dogrula
-from routes.rapor import aylik_hareketler, kritik_stoklar
+from routes.rapor import aylik_hareketler, kritik_stoklar, yeniden_siparis_onerileri
 from routes.siparis import DURUMLAR, siparis_getir, siparis_sorgusu
 from routes.urun import urun_formunu_oku, urunleri_filtrele
 from servisler import (IsKuraliHatasi, durum_degistir, kalemleri_birlestir, musteri_mi,
-                       siparis_olustur, siparis_onayla)
-from yetki import oturum_ac, rol
+                       siparis_kalemlerini_guncelle, siparis_olustur, siparis_onayla)
+from yetki import basarili_giris, basarisiz_giris, giris_engelli_mi, oturum_ac, rol
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
@@ -74,9 +74,14 @@ def giris():
     veri = json_govde()
     if not veri or not veri.get("email") or not veri.get("sifre"):
         return hata(400, "JSON gövdesinde email ve sifre gerekli.")
+    bekle = giris_engelli_mi(veri["email"])
+    if bekle:
+        return hata(429, f"Çok fazla hatalı deneme. {bekle} dakika sonra tekrar deneyin.")
     kullanici = kimlik_dogrula(veri["email"], veri["sifre"])
     if kullanici is None:
+        basarisiz_giris(veri["email"])
         return hata(401, "E-posta veya şifre hatalı.")
+    basarili_giris(veri["email"])
     oturum_ac(kullanici)
     return jsonify({"kullanici_id": kullanici.kullanici_id, "ad_soyad": kullanici.ad_soyad,
                     "rol": kullanici.rol}), 200
@@ -221,6 +226,29 @@ def siparis_ekle():
     return yanit, 201
 
 
+@bp.put("/siparisler/<int:siparis_id>")
+@api_yetki()
+def siparis_guncelle(siparis_id):
+    """Bekleyen siparişin kalemlerini değiştirir: {"kalemler": [{"urun_id": 3, "miktar": 5}]}"""
+    siparis_getir(siparis_id)  # müşteri başkasının siparişine erişemez (404)
+    veri = json_govde()
+    if veri is None or not isinstance(veri.get("kalemler"), list):
+        return hata(400, "JSON gövdesinde 'kalemler' listesi gerekli.")
+    satirlar = [(k.get("urun_id"), k.get("miktar")) if isinstance(k, dict) else (None, None)
+                for k in veri["kalemler"]]
+    kalemler, hatalar = kalemleri_birlestir(satirlar)
+    if hatalar:
+        return hata(422, "Doğrulama hatası.", ayrintilar=hatalar)
+    try:
+        siparis = siparis_kalemlerini_guncelle(siparis_id, kalemler)
+    except IsKuraliHatasi as e:
+        kod = 409 if "beklemedeki" in str(e) else 422
+        return hata(kod, str(e))
+    except DBAPIError as e:
+        return hata(http_kodu(e), hata_mesaji(e))
+    return jsonify(siparis.sozluk()), 200
+
+
 @bp.post("/siparisler/<int:siparis_id>/onayla")
 @api_yetki("sahip", "personel")
 def siparis_onay(siparis_id):
@@ -264,3 +292,9 @@ def rapor_kritik():
 @api_yetki("sahip")
 def rapor_aylik():
     return jsonify([{"ay": s.ay, "giris": int(s.giris), "cikis": int(s.cikis)} for s in aylik_hareketler()])
+
+
+@bp.get("/raporlar/yeniden-siparis")
+@api_yetki("sahip")
+def rapor_yeniden_siparis():
+    return jsonify(yeniden_siparis_onerileri())

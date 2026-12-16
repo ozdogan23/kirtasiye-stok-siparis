@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block baslik %}Hoş geldiniz{% endblock %}
+
+{% block tam_genislik %}
+<section class="vitrin-ust">
+  <div class="vitrin-ust-ic">
+    <p class="ust-etiket">Okullara, bürolara ve herkese</p>
+    <h1>Kırtasiye ve ofis malzemeleri,<br>stokta ne varsa anında.</h1>
+    <p class="vitrin-aciklama">
+      Siparişinizi verin, personelimiz stoğu kontrol edip onaylasın.
+      Elde olmayan ürün satılmaz, siparişinizin durumunu her an takip edersiniz.
+    </p>
+    <div class="vitrin-butonlar">
+      {% if g.kullanici %}
+        {% if rol('musteri') %}
+          <a class="btn btn-buyuk btn-acik" href="{{ url_for('siparis.yeni') }}">Sipariş ver</a>
+          <a class="btn btn-buyuk btn-cerceve" href="{{ url_for('siparis.liste') }}">Siparişlerim</a>
+        {% else %}
+          <a class="btn btn-buyuk btn-acik" href="{{ url_for('panel') }}">Panele git</a>
+        {% endif %}
+      {% else %}
+        <a class="btn btn-buyuk btn-acik" href="{{ url_for('auth.kayit') }}">Müşteri olarak kayıt ol</a>
+        <a class="btn btn-buyuk btn-cerceve" href="{{ url_for('auth.giris') }}">Giriş yap</a>
+      {% endif %}
+    </div>
+    <p class="vitrin-sayilar">{{ sayilar.urun }} ürün · {{ sayilar.kategori }} kategori</p>
+  </div>
+</section>
+{% endblock %}
+
+{% block content %}
+<section>
+  <h2 class="bolum-ortali">Neden bu sistem?</h2>
+  <div class="ozellikler">
+    <div class="ozellik">
+      <h3>Stok her an güncel</h3>
+      <p>Tedarikçiden gelen her mal ve satılan her ürün kaydedilir. Stok kendiliğinden güncellenir, defter tutmaya gerek kalmaz.</p>
+    </div>
+    <div class="ozellik">
+      <h3>Olmayan ürün satılmaz</h3>
+      <p>Siparişteki bir ürünün bile stoğu yetmezse sipariş onaylanmaz, nedeni size bildirilir. Yarım sipariş olmaz.</p>
+    </div>
+    <div class="ozellik">
+      <h3>Biten ürün gecikmez</h3>
+      <p>Stoğu kritik seviyenin altına düşen ürünler işletme sahibine anında raporlanır, sipariş zamanında verilir.</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="bolum-baslik">
+    <h2>Vitrinden</h2>
+    <a href="{{ url_for('urun.liste') }}">Tüm ürünler →</a>
+  </div>
+  <div class="urun-vitrini">
+    {% for u in vitrin %}
+      <div class="vitrin-karti">
+        <span class="vitrin-kategori">{{ u.kategori.ad }}</span>
+        <span class="vitrin-ad">{{ u.ad }}</span>
+        <span class="vitrin-fiyat">{{ u.satis_fiyati|tl }} <small>/ {{ u.birim }}</small></span>
+        {% if u.stok_miktari > 0 %}
+          <span class="rozet durum-onaylandi">Stokta</span>
+        {% else %}
+          <span class="rozet durum-iptal">Tükendi</span>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% if not g.kullanici %}
+    <p class="soluk kucuk">Tüm ürünleri görmek ve sipariş vermek için giriş yapın ya da kayıt olun.</p>
+  {% endif %}
+</section>
+
+<section>
+  <h2 class="bolum-ortali">Nasıl çalışır?</h2>
+  <ol class="adimlar">
+    <li><strong>Kayıt olun</strong><span>E-posta ve adresinizle bir dakikada hesap açın.</span></li>
+    <li><strong>Sipariş verin</strong><span>Ürünleri ve adetleri seçin, siparişiniz “beklemede” olarak kaydedilir.</span></li>
+    <li><strong>Onay bekleyin</strong><span>Personel stoğu kontrol eder; yeterliyse sipariş onaylanır.</span></li>
+    <li><strong>Teslim alın</strong><span>Siparişinizin durumunu “Siparişlerim” sayfasından takip edin.</span></li>
+  </ol>
+</section>
+{% endblock %}

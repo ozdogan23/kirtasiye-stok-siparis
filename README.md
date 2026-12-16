@@ -4,6 +4,7 @@ Web Programlama ve Veritabanı Sistemleri · Proje 5 · Pınar Özdoğan (230304
 
 Bir kırtasiyenin tedarikçi alımlarını ve müşteri siparişlerini stok üzerinden yöneten web uygulaması.
 Sipariş onaylandığında stok otomatik düşer; stok yetmezse sipariş otomatik reddedilir.
+Geçmiş satışlara göre hangi üründen ne kadar sipariş verilmesi gerektiğini de önerir.
 
 **Teknolojiler:** Flask · PostgreSQL · SQLAlchemy ORM (Flask-SQLAlchemy) · Jinja2 · werkzeug.security · Chart.js · pytest · Postman · gunicorn · Render
 
@@ -59,7 +60,7 @@ routes/             Sayfa grupları (Blueprint)
   stok.py           Stok girişi + filtrelenebilir hareketler
   siparis.py        Sipariş oluşturma, onay, iptal, teslim
   musteri.py        Müşteri listesi ve sipariş geçmişi
-  rapor.py          Kritik stok, aylık giriş-çıkış, tedarikçi, en çok satanlar
+  rapor.py          Kritik stok, yeniden sipariş önerisi, aylık giriş-çıkış, tedarikçi, en çok satanlar
   kullanici.py      Kullanıcı yönetimi (işletme sahibi)
   api.py            REST API (/api/...)
 templates/          Jinja2 şablonları (base.html'den miras alır)
@@ -69,6 +70,12 @@ tests/              Otomatik testler (pytest)
 postman/            Postman koleksiyonu
 ```
 
+## Sayfalar
+
+- `/` herkese açık karşılama sayfası (tanıtım, ürün vitrini, nasıl çalışır)
+- `/panel` personel ve işletme sahibinin özet paneli
+- `/hesabim/sifre` şifre değiştirme
+
 ## İş kuralları nerede?
 
 - **Stok senkronizasyonu:** `stok_hareketi` tablosuna yazılan her satır, `trg_stok_guncelle`
@@ -76,6 +83,8 @@ postman/            Postman koleksiyonu
 - **Sipariş onayı:** `siparis_onayla()` veritabanı fonksiyonu çağrılır. Fonksiyon ürün satırlarını
   kilitler (`FOR UPDATE`), stok yeterliyse stok düşer; bir kalem bile yetmezse sipariş reddedilir
   ve hiçbir stok düşmez.
+- **Yeniden sipariş önerisi:** son 90 günün satışından günlük satış hızı hesaplanır; stoğun kaç gün yeteceği
+  ve 30 gün + kritik seviye kadar stok için önerilen sipariş miktarı raporlanır (`routes/rapor.py`).
 - **Durum makinesi:** `trg_durum_gecisi` trigger'ı geçersiz geçişleri engeller (ör. iptal → onaylandı).
 - **Sipariş anındaki fiyat:** Yeni siparişte birim fiyat istemciden değil, ürünün o anki fiyatından alınır.
 
@@ -101,7 +110,7 @@ Kurallar veritabanında olduğu için web arayüzü, REST API veya pgAdmin, hang
 | Şifre hashleme | `werkzeug.security.generate_password_hash` (scrypt + rastgele salt), girişte `check_password_hash` |
 | SQL Injection | ORM sorguları değerleri her zaman parametre olarak gönderir; kullanıcı metni SQL'e eklenmez |
 | XSS | Jinja2 otomatik escape; `|safe` hiç kullanılmadı; Content-Security-Policy yalnızca kendi script dosyalarımıza izin verir |
-| Ek önlemler | CSRF token (her formda), HttpOnly + SameSite çerez, açık yönlendirme koruması, girişte hangi bilginin yanlış olduğu söylenmez |
+| Ek önlemler | CSRF token (her formda), API'de JSON zorunluluğu, art arda 5 yanlış girişte 10 dakika bekleme, HttpOnly + SameSite çerez, açık yönlendirme koruması, girişte hangi bilginin yanlış olduğu söylenmez |
 
 | İşlem | Sahip | Personel | Müşteri |
 |---|:-:|:-:|:-:|
@@ -111,7 +120,10 @@ Kurallar veritabanında olduğu için web arayüzü, REST API veya pgAdmin, hang
 | Sipariş verme | ✓ (müşteri adına) | ✓ (müşteri adına) | ✓ (kendi adına) |
 | Sipariş onaylama, teslim | ✓ | ✓ | |
 | Siparişi iptal etme | ✓ | ✓ | yalnız kendi bekleyen siparişi |
-| Raporlar, kullanıcı yönetimi | ✓ | | |
+| Siparişi düzenleme (beklemedeyken) | ✓ | ✓ | yalnız kendi siparişi |
+| Kendi şifresini değiştirme | ✓ | ✓ | ✓ |
+| Raporlar, yeniden sipariş önerisi | ✓ | | |
+| Kullanıcı yönetimi (personel ekleme, rol değiştirme, şifre sıfırlama, silme) | ✓ | | |
 
 ## Aşama 5 — REST API ve ORM
 
@@ -120,7 +132,7 @@ Kurallar veritabanında olduğu için web arayüzü, REST API veya pgAdmin, hang
 | REST API, doğru metod ve durum kodu | `routes/api.py`: GET / POST / PUT / PATCH / DELETE; 200, 201 (+ `Location`), 204, 400, 401, 403, 404, 405, 409, 422 |
 | Ham SQL'den ORM'e geçiş | `models.py` 8 tabloyu ve ilişkilerini tanımlar; bütün route'lar `select()`, `db.session.add()`, `db.get_or_404()` kullanır. Ham SQL kalmadı |
 | Transaction ve index | Transaction: sipariş + kalemleri ve kayıt (kullanici + musteri) tek commit, hata olursa rollback (`servisler.py`, `models.kaydet()`); `siparis_onayla()` satır kilidi kullanır. Index: `models.py` `__table_args__` ve `veritabani/03_indexler.sql` |
-| Postman / otomatik test | `tests/` içinde 44 pytest testi; `postman/` içinde 27 istekli koleksiyon |
+| Postman / otomatik test | `tests/` içinde 55 pytest testi; `postman/` içinde 30 istekli koleksiyon |
 
 ### API uç noktaları
 
@@ -137,11 +149,15 @@ Kurallar veritabanında olduğu için web arayüzü, REST API veya pgAdmin, hang
 | DELETE | `/api/urunler/<id>` | sahip | 204, geçmişi varsa 409 |
 | GET | `/api/siparisler?durum=` | giriş yapmış | müşteri yalnız kendi siparişlerini görür |
 | GET | `/api/siparisler/<id>` | giriş yapmış | sipariş + kalemler |
+| PUT | `/api/siparisler/<id>` | giriş yapmış | bekleyen siparişin kalemlerini değiştirir; onaylanmışsa 409 |
 | POST | `/api/siparisler` | giriş yapmış | `{"kalemler": [{"urun_id", "miktar"}], "musteri_id"}` → 201 |
 | POST | `/api/siparisler/<id>/onayla` | sahip, personel | onaylar veya stok yetmezse reddeder |
 | PATCH | `/api/siparisler/<id>` | giriş yapmış | `{"durum": "iptal"}` / `{"durum": "teslim_edildi"}` |
 | GET | `/api/raporlar/kritik-stok` | sahip | kritik seviyenin altındaki ürünler |
 | GET | `/api/raporlar/aylik-stok` | sahip | aylık giriş-çıkış toplamları |
+| GET | `/api/raporlar/yeniden-siparis` | sahip | geçmiş satışlara göre yeniden sipariş önerisi |
+
+Durum değiştiren tüm API istekleri `Content-Type: application/json` olmalıdır, aksi halde 415 döner (CSRF önlemi).
 
 ### Testleri çalıştırma
 

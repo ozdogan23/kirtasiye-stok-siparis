@@ -60,6 +60,7 @@
 {% if siparis.durum == 'beklemede' %}
 <section class="islem-kutusu">
   <h2>İşlemler</h2>
+  <a class="btn btn-ikincil" href="{{ url_for('siparis.duzenle', siparis_id=siparis.siparis_id) }}">Düzenle</a>
   {% if not rol('musteri') %}
   <form method="post" action="{{ url_for('siparis.onayla', siparis_id=siparis.siparis_id) }}" class="satir-ici">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

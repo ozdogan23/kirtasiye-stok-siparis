@@ -10,7 +10,8 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from dogrulama import Dogrulayici
 from hatalar import hata_mesaji
 from models import Kullanici, Musteri, db, kaydet
-from yetki import guvenli_yonlendirme, oturum_ac
+from yetki import (basarili_giris, basarisiz_giris, giris_engelli_mi, giris_gerekli,
+                   guvenli_yonlendirme, oturum_ac)
 
 bp = Blueprint("auth", __name__)
 
@@ -19,7 +20,7 @@ EN_AZ_SIFRE = 8
 
 
 def _rol_ana_sayfasi(rol):
-    return url_for("siparis.liste") if rol == "musteri" else url_for("anasayfa")
+    return url_for("siparis.liste") if rol == "musteri" else url_for("panel")
 
 
 def kimlik_dogrula(email, sifre):
@@ -38,11 +39,17 @@ def giris():
         return redirect(_rol_ana_sayfasi(g.kullanici["rol"]))
     if request.method == "POST":
         email = (request.form.get("email") or "").strip().lower()
+        bekle = giris_engelli_mi(email)
+        if bekle:
+            flash(f"Çok fazla hatalı deneme. {bekle} dakika sonra tekrar deneyin.", "hata")
+            return render_template("auth/giris.html", email=email), 429
         kullanici = kimlik_dogrula(email, request.form.get("sifre"))
         # Hangi bilginin yanlış olduğu söylenmez (e-posta var mı yok mu belli olmasın)
         if kullanici is None:
+            basarisiz_giris(email)
             flash("E-posta veya şifre hatalı.", "hata")
             return render_template("auth/giris.html", email=email), 401
+        basarili_giris(email)
         oturum_ac(kullanici)
         flash(f"Hoş geldiniz, {kullanici.ad_soyad}.", "basari")
         sonra = guvenli_yonlendirme(request.args.get("sonra"))
@@ -96,3 +103,28 @@ def cikis():
     session.clear()
     flash("Çıkış yaptınız.", "basari")
     return redirect(url_for("auth.giris"))
+
+
+@bp.route("/hesabim/sifre", methods=["GET", "POST"])
+@giris_gerekli
+def sifre_degistir():
+    """Giriş yapmış kullanıcı kendi şifresini değiştirir (önce eski şifresini doğrular)."""
+    if request.method == "POST":
+        kullanici = db.session.get(Kullanici, g.kullanici["id"])
+        yeni = request.form.get("yeni_sifre") or ""
+        hatalar = []
+        if not check_password_hash(kullanici.sifre_hash, request.form.get("eski_sifre") or ""):
+            hatalar.append("Mevcut şifreniz hatalı.")
+        if len(yeni) < EN_AZ_SIFRE:
+            hatalar.append(f"Yeni şifre en az {EN_AZ_SIFRE} karakter olmalı.")
+        elif yeni != request.form.get("yeni_sifre_tekrar"):
+            hatalar.append("Yeni şifreler aynı değil.")
+        if not hatalar:
+            kullanici.sifre_hash = generate_password_hash(yeni)
+            kaydet()
+            flash("Şifreniz değiştirildi.", "basari")
+            return redirect(_rol_ana_sayfasi(kullanici.rol))
+        for h in hatalar:
+            flash(h, "hata")
+        return render_template("auth/sifre.html"), 400
+    return render_template("auth/sifre.html")

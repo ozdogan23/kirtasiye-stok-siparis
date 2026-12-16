@@ -1,7 +1,7 @@
 """Kullanıcı yönetimi (yalnızca işletme sahibi): kullanıcıları listeler, personel hesabı açar."""
 import re
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, flash, g, redirect, render_template, request, url_for
 from sqlalchemy import case, func, select
 from sqlalchemy.exc import DBAPIError
 from werkzeug.security import generate_password_hash
@@ -57,3 +57,64 @@ def personel_ekle():
         form = {k: v for k, v in request.form.items() if k != "sifre"}
         return render_template("kullanici/form.html", form=form), 400
     return render_template("kullanici/form.html", form={"rol": "personel"})
+
+
+@bp.route("/<int:kullanici_id>/duzenle", methods=["GET", "POST"])
+@rol_gerekli("sahip")
+def duzenle(kullanici_id):
+    """Ad, e-posta, rol (yalnızca personel ↔ sahip) ve isteğe bağlı şifre sıfırlama."""
+    kullanici = db.get_or_404(Kullanici, kullanici_id)
+    kendisi = kullanici.kullanici_id == g.kullanici["id"]
+    if request.method == "POST":
+        d = Dogrulayici(request.form)
+        ad_soyad = d.metin("ad_soyad", "Ad soyad", en_fazla=100)
+        email = (d.metin("email", "E-posta", en_fazla=120) or "").lower()
+        yeni_rol = request.form.get("rol", kullanici.rol)
+        yeni_sifre = request.form.get("yeni_sifre") or ""
+        hatalar = d.hatalar
+        if email and not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+            hatalar.append("E-posta adresi geçerli değil.")
+        # Müşterinin rolü değiştirilemez (musteri tablosundaki kaydı bozulmasın);
+        # sahip kendi rolünü düşüremez (sistem sahipsiz kalmasın)
+        if kullanici.rol == "musteri" or kendisi:
+            yeni_rol = kullanici.rol
+        elif yeni_rol not in ("personel", "sahip"):
+            hatalar.append("Rol personel veya sahip olmalı.")
+        if yeni_sifre and len(yeni_sifre) < 8:
+            hatalar.append("Yeni şifre en az 8 karakter olmalı.")
+        if not hatalar:
+            try:
+                kullanici.ad_soyad, kullanici.email, kullanici.rol = ad_soyad, email, yeni_rol
+                if yeni_sifre:
+                    kullanici.sifre_hash = generate_password_hash(yeni_sifre)
+                kaydet()
+                flash(f"{ad_soyad} güncellendi." + (" Şifresi sıfırlandı." if yeni_sifre else ""), "basari")
+                return redirect(url_for("kullanici.liste"))
+            except DBAPIError as e:
+                hatalar.append(hata_mesaji(e))
+        for h in hatalar:
+            flash(h, "hata")
+        return render_template("kullanici/duzenle.html", kullanici=kullanici, kendisi=kendisi,
+                               form=request.form), 400
+    return render_template("kullanici/duzenle.html", kullanici=kullanici, kendisi=kendisi,
+                           form={"ad_soyad": kullanici.ad_soyad, "email": kullanici.email,
+                                 "rol": kullanici.rol})
+
+
+@bp.route("/<int:kullanici_id>/sil", methods=["POST"])
+@rol_gerekli("sahip")
+def sil(kullanici_id):
+    kullanici = db.get_or_404(Kullanici, kullanici_id)
+    if kullanici.kullanici_id == g.kullanici["id"]:
+        flash("Kendi hesabınızı silemezsiniz.", "hata")
+        return redirect(url_for("kullanici.liste"))
+    ad = kullanici.ad_soyad
+    try:
+        # Personel silinince işlediği siparişler ve stok kayıtları kalır (ON DELETE SET NULL).
+        # Siparişi olan müşteri silinemez (ON DELETE RESTRICT): geçmiş kayıtlar korunur.
+        db.session.delete(kullanici)
+        kaydet()
+        flash(f"{ad} silindi.", "basari")
+    except DBAPIError as e:
+        flash(hata_mesaji(e, silme=True) + " (Müşterinin siparişleri var.)", "hata")
+    return redirect(url_for("kullanici.liste"))

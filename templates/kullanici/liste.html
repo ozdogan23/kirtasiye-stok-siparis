@@ -6,7 +6,7 @@
   <a class="btn" href="{{ url_for('kullanici.personel_ekle') }}">+ Personel hesabı aç</a>
 </div>
 <table>
-  <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th>Kayıt tarihi</th><th class="sag">İşlediği sipariş</th></tr></thead>
+  <thead><tr><th>Ad soyad</th><th>E-posta</th><th>Rol</th><th>Kayıt tarihi</th><th class="sag">İşlediği sipariş</th><th></th></tr></thead>
   <tbody>
   {% for k, islenen_siparis in kullanicilar %}
     <tr>
@@ -15,6 +15,7 @@
       <td><span class="rozet rol-{{ k.rol }}">{{ ROL_ETIKETLERI[k.rol] }}</span></td>
       <td>{{ k.kayit_tarihi|tarih(false) }}</td>
       <td class="sag">{{ islenen_siparis if k.rol != 'musteri' else '' }}</td>
+      <td class="islemler"><a class="btn btn-ikincil btn-kucuk" href="{{ url_for('kullanici.duzenle', kullanici_id=k.kullanici_id) }}">Düzenle</a></td>
     </tr>
   {% endfor %}
   </tbody>

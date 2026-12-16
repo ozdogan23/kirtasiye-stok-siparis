@@ -1,10 +1,17 @@
 {% extends "base.html" %}
-{% block baslik %}Yeni sipariş{% endblock %}
+{% block baslik %}{{ "Sipariş #%d düzenle"|format(duzenlenen.siparis_id) if duzenlenen else "Yeni sipariş" }}{% endblock %}
 {% block content %}
+{% if duzenlenen %}
+<p class="geri"><a href="{{ url_for('siparis.detay', siparis_id=duzenlenen.siparis_id) }}">← Sipariş #{{ duzenlenen.siparis_id }}</a></p>
+<h1>Sipariş #{{ duzenlenen.siparis_id }} düzenle</h1>
+{% else %}
 <h1>Yeni sipariş</h1>
+{% endif %}
 <form method="post" class="form form-genis">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-  {% if rol('musteri') %}
+  {% if duzenlenen %}
+    <p class="soluk"><strong>{{ duzenlenen.musteri.kullanici.ad_soyad }}</strong> adına verilmiş sipariş. Ürünleri ve adetleri değiştirebilirsiniz; fiyatlar güncel fiyattan yeniden hesaplanır.</p>
+  {% elif rol('musteri') %}
     <p class="soluk">Sipariş <strong>{{ g.kullanici.ad }}</strong> adına oluşturulacak.</p>
   {% else %}
   <label>Müşteri *
@@ -43,7 +50,7 @@
   <p class="soluk kucuk">Fiyatlar ürünün güncel satış fiyatından otomatik alınır. Stok kontrolü sipariş onaylanırken yapılır.</p>
 
   <div class="form-butonlar">
-    <button type="submit" class="btn">Siparişi oluştur</button>
+    <button type="submit" class="btn">{{ "Değişiklikleri kaydet" if duzenlenen else "Siparişi oluştur" }}</button>
     <a class="btn btn-ikincil" href="{{ url_for('siparis.liste') }}">Vazgeç</a>
   </div>
 </form>

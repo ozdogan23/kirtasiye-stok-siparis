@@ -20,7 +20,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/cikis",
           "host": [
@@ -218,6 +223,51 @@
       }
     },
     {
+      "name": "05b Siparişi düzenle (PUT, kalemleri değiştir)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Durum kodu 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Kalem sayısı 2\", function () { pm.expect(pm.response.json().kalemler.length).to.eql(2); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/siparisler/{{siparis_id}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "siparisler",
+            "{{siparis_id}}"
+          ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"kalemler\": [\n    {\n      \"urun_id\": 3,\n      \"miktar\": 8\n    },\n    {\n      \"urun_id\": 2,\n      \"miktar\": 2\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
       "name": "06 Başkasının siparişi → 404",
       "event": [
         {
@@ -306,7 +356,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/cikis",
           "host": [
@@ -422,7 +477,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/siparisler/{{siparis_id}}/onayla",
           "host": [
@@ -453,7 +513,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/siparisler/{{siparis_id}}/onayla",
           "host": [
@@ -467,6 +532,50 @@
           ]
         },
         "description": ""
+      }
+    },
+    {
+      "name": "12b JSON olmayan istek (CSRF koruması) → 415",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Durum kodu 415\", function () { pm.response.to.have.status(415); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "x",
+              "value": "1"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/siparisler/7/onayla",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "siparisler",
+            "7",
+            "onayla"
+          ]
+        }
       }
     },
     {
@@ -485,7 +594,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/siparisler/6/onayla",
           "host": [
@@ -604,7 +718,12 @@
       ],
       "request": {
         "method": "POST",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/cikis",
           "host": [
@@ -850,7 +969,12 @@
       ],
       "request": {
         "method": "DELETE",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/urunler/{{urun_id}}",
           "host": [
@@ -880,7 +1004,12 @@
       ],
       "request": {
         "method": "DELETE",
-        "header": [],
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
         "url": {
           "raw": "{{baseUrl}}/api/urunler/1",
           "host": [
@@ -980,6 +1109,37 @@
             "api",
             "raporlar",
             "aylik-stok"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "27 Yeniden sipariş önerisi (ek modül)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Durum kodu 200\", function () { pm.response.to.have.status(200); });",
+              "pm.test(\"Toner öneride\", function () { pm.expect(pm.response.json().map(o => o.urun_id)).to.include(7); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/api/raporlar/yeniden-siparis",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "raporlar",
+            "yeniden-siparis"
           ]
         },
         "description": ""

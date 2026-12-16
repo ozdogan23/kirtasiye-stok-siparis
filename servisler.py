@@ -79,3 +79,27 @@ def durum_degistir(siparis, yeni_durum, personel_id=None):
     if personel_id:
         siparis.isleyen_personel_id = personel_id
     kaydet()
+
+
+def siparis_kalemlerini_guncelle(siparis_id, kalemler):
+    """Bekleyen bir siparişin ürünlerini ve adetlerini değiştirir.
+    Sipariş satırı kilitlenir (SELECT ... FOR UPDATE): aynı anda personel onaylamaya
+    çalışırsa ikisinden biri bekler, onaylanmış bir sipariş değiştirilemez.
+    Eski kalemler silinip yenileri ürünlerin o anki fiyatıyla eklenir (tek transaction)."""
+    siparis = db.session.get(Siparis, siparis_id, with_for_update=True)
+    if siparis.durum != "beklemede":
+        db.session.rollback()
+        raise IsKuraliHatasi("Yalnızca beklemedeki sipariş düzenlenebilir.")
+    urunler = {u.urun_id: u for u in db.session.scalars(
+        select(Urun).where(Urun.urun_id.in_(kalemler.keys())))}
+    eksik = set(kalemler) - set(urunler)
+    if eksik:
+        db.session.rollback()
+        raise IsKuraliHatasi(f"Ürün bulunamadı: {', '.join(map(str, sorted(eksik)))}")
+    siparis.kalemler.clear()
+    db.session.flush()  # eski kalemler önce silinsin (aynı ürün yeniden eklenebilsin)
+    for urun_id, miktar in kalemler.items():
+        siparis.kalemler.append(
+            SiparisKalemi(urun_id=urun_id, miktar=miktar, birim_fiyat=urunler[urun_id].satis_fiyati))
+    kaydet()
+    return siparis

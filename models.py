@@ -25,7 +25,8 @@ class Kullanici(db.Model):
     kayit_tarihi = db.Column(db.DateTime, nullable=False, server_default=func.now())
 
     # Kullanici 1:1 Musteri  (uselist=False -> liste değil tek nesne)
-    musteri = db.relationship("Musteri", back_populates="kullanici", uselist=False)
+    musteri = db.relationship("Musteri", back_populates="kullanici", uselist=False,
+                              cascade="all, delete-orphan", passive_deletes=True)
 
 
 class Musteri(db.Model):

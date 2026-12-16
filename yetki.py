@@ -9,9 +9,10 @@ Kimlik doğrulama ve yetkilendirme yardımcıları (Aşama 4)
 """
 import hmac
 import secrets
+import time
 from functools import wraps
 
-from flask import abort, flash, g, redirect, request, session, url_for
+from flask import abort, flash, g, jsonify, redirect, request, session, url_for
 
 
 # ---------------------------------------------------------------------------
@@ -81,12 +82,54 @@ def csrf_token():
 
 
 def csrf_kontrol():
-    """POST / PUT / DELETE isteklerinde token'ı doğrular (API hariç; API JSON kabul eder)."""
-    if request.method in ("POST", "PUT", "PATCH", "DELETE") and not request.path.startswith("/api/"):
-        gelen = request.form.get("csrf_token", "")
-        beklenen = session.get("_csrf", "")
-        if not beklenen or not hmac.compare_digest(gelen, beklenen):
-            abort(400, description="Form süresi doldu veya geçersiz. Sayfayı yenileyip tekrar deneyin.")
+    """Durum değiştiren isteklerde (POST / PUT / PATCH / DELETE) CSRF koruması.
+
+    - Web formları: formdaki gizli token, oturumdaki token ile karşılaştırılır.
+    - REST API: istek "Content-Type: application/json" olmak zorundadır. Tarayıcı,
+      başka bir siteden JSON isteğini sunucu izin vermeden (CORS) gönderemez;
+      bu uygulama hiçbir siteye CORS izni vermediği için sahte istek ulaşamaz.
+    """
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+    if request.path.startswith("/api/"):
+        if not request.is_json:
+            return jsonify({"hata": "API yalnızca application/json içerik türünü kabul eder."}), 415
+        return None
+    gelen = request.form.get("csrf_token", "")
+    beklenen = session.get("_csrf", "")
+    if not beklenen or not hmac.compare_digest(gelen, beklenen):
+        abort(400, description="Form süresi doldu veya geçersiz. Sayfayı yenileyip tekrar deneyin.")
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Giriş denemesi sınırı (kaba kuvvet / brute force saldırısına karşı)
+# ---------------------------------------------------------------------------
+EN_FAZLA_DENEME = 5
+BEKLEME_SURESI = 10 * 60  # saniye
+_basarisiz_denemeler = {}  # (ip, e-posta) -> [zaman damgaları]
+
+
+def _anahtar(email):
+    return (request.remote_addr or "?", (email or "").strip().lower())
+
+
+def giris_engelli_mi(email):
+    """Son 10 dakikada 5 yanlış deneme olduysa kalan bekleme süresini (dakika) döndürür."""
+    simdi = time.time()
+    denemeler = [t for t in _basarisiz_denemeler.get(_anahtar(email), []) if simdi - t < BEKLEME_SURESI]
+    _basarisiz_denemeler[_anahtar(email)] = denemeler
+    if len(denemeler) >= EN_FAZLA_DENEME:
+        return max(1, int((BEKLEME_SURESI - (simdi - denemeler[0])) // 60) + 1)
+    return 0
+
+
+def basarisiz_giris(email):
+    _basarisiz_denemeler.setdefault(_anahtar(email), []).append(time.time())
+
+
+def basarili_giris(email):
+    _basarisiz_denemeler.pop(_anahtar(email), None)
 
 
 def guvenli_yonlendirme(adres):

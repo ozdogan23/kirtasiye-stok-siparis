@@ -13,7 +13,7 @@ from sqlalchemy.orm import joinedload
 from werkzeug.exceptions import HTTPException
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from models import Siparis, Tedarikci, Urun, db
+from models import Kategori, Siparis, Tedarikci, Urun, db
 from routes.api import bp as api_bp
 from routes.auth import bp as auth_bp
 from routes.kategori import bp as kategori_bp
@@ -140,11 +140,25 @@ app.jinja_env.globals.update(DURUM_ETIKETLERI=DURUM_ETIKETLERI, ROL_ETIKETLERI=R
 
 
 # ---------------------------------------------------------------------------
-# Ana sayfa (personel / sahip özet paneli)
+# Ana sayfa (herkese açık) ve özet paneli (personel / sahip)
 # ---------------------------------------------------------------------------
 @app.route("/")
-@giris_gerekli
 def anasayfa():
+    """Herkese açık karşılama sayfası: dükkânı tanıtır, birkaç ürünü vitrinde gösterir.
+    Giriş yapmış kullanıcı buradan kendi paneline geçer."""
+    vitrin = db.session.scalars(
+        select(Urun).options(joinedload(Urun.kategori)).order_by(Urun.kategori_id, Urun.ad).limit(6)).all()
+    sayilar = {
+        "urun": db.session.scalar(select(func.count()).select_from(Urun)),
+        "kategori": db.session.scalar(select(func.count()).select_from(Kategori)),
+    }
+    return render_template("karsilama.html", vitrin=vitrin, sayilar=sayilar)
+
+
+@app.route("/panel")
+@giris_gerekli
+def panel():
+    """Personel ve işletme sahibinin özet paneli."""
     if g.kullanici["rol"] == "musteri":
         return redirect(url_for("siparis.liste"))
     ozet = {

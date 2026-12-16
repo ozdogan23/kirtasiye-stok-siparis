@@ -19,7 +19,7 @@ from sqlalchemy.orm import joinedload, selectinload
 from hatalar import hata_mesaji
 from models import Kullanici, Musteri, Siparis, SiparisKalemi, Urun, db, kaydet
 from servisler import (IsKuraliHatasi, durum_degistir, kalemleri_birlestir, musteri_mi,
-                       siparis_olustur, siparis_onayla)
+                       siparis_kalemlerini_guncelle, siparis_olustur, siparis_onayla)
 from yetki import giris_gerekli, rol, rol_gerekli
 
 bp = Blueprint("siparis", __name__, url_prefix="/siparisler")
@@ -100,6 +100,22 @@ def _yeni_form_secenekleri():
     return secenekler
 
 
+def _form_kalemleri():
+    """Formdaki ürün satırlarını okur: tamamen boş satırlar atlanır, yarım dolu olanlar hata verir."""
+    satirlar, yarim_satirlar = [], []
+    for sira, (u, m) in enumerate(zip(request.form.getlist("urun_id"),
+                                      request.form.getlist("miktar")), start=1):
+        u, m = u.strip(), m.strip()
+        if not u and not m:
+            continue
+        if not u or not m:
+            yarim_satirlar.append(f"{sira}. satırda hem ürün hem miktar seçilmeli.")
+            continue
+        satirlar.append((u, m))
+    kalemler, kalem_hatalari = kalemleri_birlestir(satirlar)
+    return kalemler, (yarim_satirlar or kalem_hatalari)
+
+
 @bp.route("/yeni", methods=["GET", "POST"])
 @giris_gerekli
 def yeni():
@@ -114,19 +130,8 @@ def yeni():
         if musteri_id and not musteri_mi(musteri_id):
             hatalar.append("Seçilen kişi müşteri değil.")
 
-        # Formdaki satırlar: tamamen boş olanlar atlanır, yarım dolu olanlar hata verir
-        satirlar, yarim_satirlar = [], []
-        for sira, (u, m) in enumerate(zip(request.form.getlist("urun_id"),
-                                          request.form.getlist("miktar")), start=1):
-            u, m = u.strip(), m.strip()
-            if not u and not m:
-                continue
-            if not u or not m:
-                yarim_satirlar.append(f"{sira}. satırda hem ürün hem miktar seçilmeli.")
-                continue
-            satirlar.append((u, m))
-        kalemler, kalem_hatalari = kalemleri_birlestir(satirlar)
-        hatalar += yarim_satirlar or kalem_hatalari
+        kalemler, kalem_hatalari = _form_kalemleri()
+        hatalar += kalem_hatalari
 
         if not hatalar:
             try:
@@ -150,6 +155,37 @@ def yeni():
         satirlar = [(request.args["urun"], "1")] + satirlar[1:]
     return render_template("siparis/yeni.html", secili_musteri="", satirlar=satirlar,
                            **_yeni_form_secenekleri())
+
+
+@bp.route("/<int:siparis_id>/duzenle", methods=["GET", "POST"])
+@giris_gerekli
+def duzenle(siparis_id):
+    """Bekleyen siparişin ürünlerini ve adetlerini değiştirir.
+    Müşteri yalnızca kendi siparişini, personel ve sahip hepsini düzenleyebilir."""
+    siparis = siparis_getir(siparis_id)
+    if siparis.durum != "beklemede":
+        flash("Yalnızca beklemedeki sipariş düzenlenebilir.", "hata")
+        return redirect(url_for("siparis.detay", siparis_id=siparis_id))
+    if request.method == "POST":
+        kalemler, hatalar = _form_kalemleri()
+        if not hatalar:
+            try:
+                siparis_kalemlerini_guncelle(siparis_id, kalemler)
+                flash(f"Sipariş #{siparis_id} güncellendi.", "basari")
+                return redirect(url_for("siparis.detay", siparis_id=siparis_id))
+            except IsKuraliHatasi as e:
+                hatalar.append(str(e))
+            except DBAPIError as e:
+                hatalar.append(hata_mesaji(e))
+        for h in hatalar:
+            flash(h, "hata")
+        satirlar = list(zip(request.form.getlist("urun_id"), request.form.getlist("miktar")))
+        return render_template("siparis/yeni.html", duzenlenen=siparis, satirlar=satirlar,
+                               secili_musteri="", **_yeni_form_secenekleri()), 400
+    satirlar = [(str(k.urun_id), str(k.miktar)) for k in siparis.kalemler]
+    satirlar += [("", "")] * max(2, BOS_SATIR_SAYISI - len(satirlar))
+    return render_template("siparis/yeni.html", duzenlenen=siparis, satirlar=satirlar,
+                           secili_musteri="", **_yeni_form_secenekleri())
 
 
 # ---------------------------------------------------------------------------

@@ -17,6 +17,7 @@
         <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' and request.endpoint != 'siparis.yeni' }}">Siparişlerim</a>
         <a href="{{ url_for('siparis.yeni') }}"    class="{{ 'aktif' if request.endpoint == 'siparis.yeni' }}">Sipariş ver</a>
       {% else %}
+        <a href="{{ url_for('panel') }}"           class="{{ 'aktif' if request.endpoint == 'panel' }}">Panel</a>
         <a href="{{ url_for('siparis.liste') }}"   class="{{ 'aktif' if aktif == 'siparis' }}">Siparişler</a>
         <a href="{{ url_for('urun.liste') }}"      class="{{ 'aktif' if aktif == 'urun' }}">Ürünler</a>
         <a href="{{ url_for('kategori.liste') }}"  class="{{ 'aktif' if aktif == 'kategori' }}">Kategoriler</a>
@@ -30,14 +31,21 @@
       {% endif %}
     </nav>
     <div class="oturum">
-      <span>{{ g.kullanici.ad }} <small>{{ ROL_ETIKETLERI[g.kullanici.rol] }}</small></span>
+      <a class="oturum-ad" href="{{ url_for('auth.sifre_degistir') }}" title="Şifremi değiştir">{{ g.kullanici.ad }} <small>{{ ROL_ETIKETLERI[g.kullanici.rol] }}</small></a>
       <form method="post" action="{{ url_for('auth.cikis') }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <button type="submit" class="btn btn-ikincil btn-kucuk">Çıkış</button>
       </form>
     </div>
+    {% elif request.endpoint not in ('auth.giris', 'auth.kayit') %}
+    <div class="oturum">
+      <a class="btn btn-ikincil btn-kucuk" href="{{ url_for('auth.giris') }}">Giriş yap</a>
+      <a class="btn btn-kucuk btn-acik" href="{{ url_for('auth.kayit') }}">Kayıt ol</a>
+    </div>
     {% endif %}
   </header>
+
+  {% block tam_genislik %}{% endblock %}
 
   <main>
     {% with mesajlar = get_flashed_messages(with_categories=true) %}

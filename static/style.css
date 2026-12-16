@@ -162,3 +162,44 @@ input:focus, select:focus, textarea:focus { outline: 2px solid #9fc0df; border-c
 .rol-musteri { background: #ecebe7; color: var(--soluk); }
 .oturum { white-space: nowrap; }
 @media (max-width: 1400px) { .logo span { display: none; } }
+
+/* Karşılama (ana) sayfası */
+.btn-acik { background: #fff; color: var(--ana); border-color: #fff; }
+.btn-acik:hover { background: #eef3f8; color: var(--ana-koyu); }
+.btn-cerceve { background: transparent; color: #fff; border-color: rgba(255,255,255,.7); }
+.btn-cerceve:hover { background: rgba(255,255,255,.12); }
+.btn-buyuk { padding: .7rem 1.4rem; font-size: 1rem; font-weight: 600; }
+.ust .btn-ikincil { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.ust .btn-ikincil:hover { background: var(--ana-koyu); }
+
+.vitrin-ust { background: linear-gradient(180deg, var(--ana) 0%, var(--ana-koyu) 100%); color: #fff; }
+.vitrin-ust-ic { max-width: 1150px; margin: 0 auto; padding: 3.5rem 2rem 3rem; }
+.vitrin-ust h1 { font-size: 2.3rem; line-height: 1.2; margin: .25rem 0 1rem; color: #fff; }
+.ust-etiket { text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; opacity: .75; margin: 0; }
+.vitrin-aciklama { max-width: 620px; font-size: 1.05rem; opacity: .9; margin: 0 0 1.5rem; }
+.vitrin-butonlar { display: flex; gap: .75rem; flex-wrap: wrap; }
+.vitrin-sayilar { margin: 1.25rem 0 0; font-size: .85rem; opacity: .7; }
+
+.bolum-ortali { text-align: center; margin-top: 2.5rem; }
+.ozellikler { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.ozellik { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 8px; padding: 1.2rem 1.3rem; border-top: 3px solid var(--ana); }
+.ozellik h3 { margin: 0 0 .4rem; font-size: 1.05rem; }
+.ozellik p { margin: 0; color: var(--soluk); font-size: .93rem; }
+
+.urun-vitrini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: .75rem; }
+.vitrin-karti { background: var(--kart); border: 1px solid var(--cizgi); border-radius: 8px; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: .3rem; align-items: flex-start; }
+.vitrin-kategori { font-size: .75rem; text-transform: uppercase; letter-spacing: .05em; color: var(--soluk); }
+.vitrin-ad { font-weight: 600; font-size: 1.02rem; }
+.vitrin-fiyat { font-size: 1.1rem; color: var(--ana); font-weight: 700; }
+.vitrin-fiyat small { font-weight: 400; color: var(--soluk); font-size: .8rem; }
+
+.adimlar { list-style: none; counter-reset: adim; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+.adimlar li { counter-increment: adim; background: var(--kart); border: 1px solid var(--cizgi); border-radius: 8px; padding: 1rem 1.1rem; display: flex; flex-direction: column; gap: .3rem; }
+.adimlar li::before { content: counter(adim); width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--ana); color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: .9rem; }
+.adimlar span { color: var(--soluk); font-size: .92rem; }
+
+@media (max-width: 800px) {
+  .ozellikler, .urun-vitrini, .adimlar { grid-template-columns: 1fr; }
+  .vitrin-ust h1 { font-size: 1.7rem; }
+}
+.oturum-ad { color: #dfe8f1; } .oturum-ad:hover { color: #fff; }

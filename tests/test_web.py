@@ -157,3 +157,44 @@ def test_guvenlik_basliklari(sahip):
     basliklar = sahip.get("/").headers
     assert "script-src 'self'" in basliklar["Content-Security-Policy"]
     assert basliklar["X-Frame-Options"] == "DENY"
+
+
+# --------------------------------------------------------------- Ana sayfa
+def test_ana_sayfa_herkese_acik(client):
+    sayfa = client.get("/")
+    assert sayfa.status_code == 200
+    metin = sayfa.get_data(as_text=True)
+    assert "Müşteri olarak kayıt ol" in metin and "Vitrinden" in metin
+
+
+def test_personel_girince_panele_gider(personel):
+    assert personel.get("/panel").status_code == 200
+    assert "Panele git" in personel.get("/").get_data(as_text=True)
+
+
+def test_musteri_panele_giremez(musteri):
+    assert musteri.get("/panel").headers["Location"].endswith("/siparisler/")
+
+
+
+def test_sifre_degistirme(personel):
+    form_gonder(personel, "/hesabim/sifre", {"eski_sifre": "Demo1234", "yeni_sifre": "YeniSifre1",
+                                            "yeni_sifre_tekrar": "YeniSifre1"})
+    yeni_hash = db_deger("SELECT sifre_hash FROM kullanici WHERE email = 'ayse@kirtasiye.test'")
+    assert check_password_hash(yeni_hash, "YeniSifre1")
+
+
+def test_sahip_kullanici_rolunu_degistirir_ve_siler(sahip):
+    form_gonder(sahip, "/kullanicilar/3/duzenle", {"ad_soyad": "Can Kaya", "email": "can@kirtasiye.test",
+                                                   "rol": "sahip"})
+    assert db_deger("SELECT rol FROM kullanici WHERE kullanici_id = 3") == "sahip"
+    yanit = form_gonder(sahip, "/kullanicilar/5/sil")  # siparişi olan müşteri
+    assert "silinemez" in yanit.get_data(as_text=True)
+    form_gonder(sahip, "/kullanicilar/3/sil")
+    assert db_deger("SELECT COUNT(*) FROM kullanici WHERE kullanici_id = 3") == 0
+
+
+def test_musteri_siparisini_duzenler(musteri):
+    form_gonder(musteri, "/siparisler/5/duzenle", {"urun_id": ["3", ""], "miktar": ["4", ""]})
+    assert db_deger("SELECT COUNT(*) FROM siparis_kalemi WHERE siparis_id = 5") == 1
+    assert db_deger("SELECT miktar FROM siparis_kalemi WHERE siparis_id = 5") == 4

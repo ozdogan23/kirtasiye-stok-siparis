@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block baslik %}Şifre değiştir{% endblock %}
+{% block content %}
+<div class="giris-kutusu">
+  <h1>Şifremi değiştir</h1>
+  <form method="post" class="form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Mevcut şifre
+      <input name="eski_sifre" type="password" required autocomplete="current-password">
+    </label>
+    <label>Yeni şifre <small class="soluk">(en az 8 karakter)</small>
+      <input name="yeni_sifre" type="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <label>Yeni şifre tekrar
+      <input name="yeni_sifre_tekrar" type="password" required minlength="8" autocomplete="new-password">
+    </label>
+    <button type="submit" class="btn">Şifreyi değiştir</button>
+  </form>
+</div>
+{% endblock %}

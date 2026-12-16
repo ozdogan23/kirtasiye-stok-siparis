@@ -26,6 +26,32 @@
 </section>
 
 <section>
+  <h2>Yeniden sipariş önerisi</h2>
+  <p class="soluk kucuk">Son {{ GECMIS_GUN }} günün satışlarına göre: stoğun kaç gün yeteceği ve {{ HEDEF_GUN }} gün + kritik seviye kadar stok için tedarikçiye ne kadar sipariş verilmesi gerektiği.</p>
+  <table>
+    <thead><tr><th>Ürün</th><th class="sag">Stok</th><th class="sag">Son {{ GECMIS_GUN }} gün satış</th><th class="sag">Günlük ort.</th>
+      <th class="sag">Kaç güne yeter</th><th class="sag">Önerilen sipariş</th><th>Son tedarikçi</th><th class="sag">Tahmini maliyet</th><th></th></tr></thead>
+    <tbody>
+    {% for o in oneriler %}
+      <tr>
+        <td><a href="{{ url_for('urun.detay', urun_id=o.urun_id) }}">{{ o.urun }}</a></td>
+        <td class="sag {{ 'stok-kritik' if o.stok < o.kritik_seviye }}">{{ o.stok }}</td>
+        <td class="sag">{{ o.son_90_gun_satis }}</td>
+        <td class="sag">{{ o.gunluk_satis }}</td>
+        <td class="sag">{{ o.kac_gune_yeter ~ ' gün' if o.kac_gune_yeter is not none else 'satış yok' }}</td>
+        <td class="sag"><strong>{{ o.onerilen_miktar }} {{ o.birim }}</strong></td>
+        <td>{{ o.tedarikci or '-' }}</td>
+        <td class="sag">{{ o.tahmini_maliyet|tl if o.tahmini_maliyet is not none else '-' }}</td>
+        <td class="islemler"><a class="btn btn-kucuk" href="{{ url_for('stok.giris', urun=o.urun_id) }}">Stok girişi</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="9" class="soluk">Şu an sipariş verilmesi gereken ürün yok.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section>
   <h2>Aylık stok giriş-çıkış</h2>
   <div class="grafik-kutusu"><canvas id="aylikGrafik"></canvas></div>
   <table>
